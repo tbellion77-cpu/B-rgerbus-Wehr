@@ -187,11 +187,11 @@ function App() {
       if (inWindow) {
         const [done, todo] = splitShape(c.shape, progressOn(sel.trip, clock()));
         return [
-          { id: "done", coords: done, color: "#ffffff", width: 3, opacity: 0.45 },
-          { id: "todo", coords: todo, color: c.color, width: 5, opacity: 0.95 },
+          { id: "done", coords: done, color: "#ffffff", width: 2, opacity: 0.4 },
+          { id: "todo", coords: todo, color: c.color, width: 3, opacity: 0.7 },
         ];
       }
-      return [{ id: "todo", coords: c.shape, color: c.color, width: 5, opacity: 0.95 }];
+      return [{ id: "todo", coords: c.shape, color: c.color, width: 3, opacity: 0.7 }];
     }
     const show = lineSel ? [lineSel] : stopId ? linesAt(stopId) : LINES.map((l) => l.linie);
     const active = bus?.trip.linie;
@@ -199,8 +199,8 @@ function App() {
       id: `l${x.linie}`,
       coords: x.coords,
       color: x.color,
-      width: lineSel || x.linie === active ? 6 : 4.5,
-      opacity: lineSel || !active || x.linie === active ? 0.95 : 0.6,
+      width: lineSel || x.linie === active ? 3 : 2.5,
+      opacity: lineSel || !active || x.linie === active ? 0.7 : 0.4,
     }));
   }, [sel, stopId, progKey, lineSel, bus?.trip.linie]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible } from "next/font/google";
+import { Jost } from "next/font/google";
 import "./globals.css";
 
-// Atkinson Hyperlegible: für Menschen mit Sehschwäche entwickelt
-const sans = Atkinson_Hyperlegible({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-sans", display: "swap" });
+// Jost: Hausschrift der Stadt-Website wehr.de (geometrisch, modern, gut lesbar)
+const sans = Jost({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
   title: "BürgerBus Wehr – Wo ist der Bus?",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#f3f1ec", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#f6f6f4", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

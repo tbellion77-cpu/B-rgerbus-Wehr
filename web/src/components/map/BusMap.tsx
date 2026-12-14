@@ -66,8 +66,7 @@ interface Props {
 
 const KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "";
 const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID";
-const STORE = "bb-wehr-karte";
-const ACCENT = 0xf2a516;
+const ACCENT = 0xc41e24; // Wehr-Rot
 type Base = "hybrid" | "roadmap";
 const BASE_LABEL: Record<Base, string> = { roadmap: "Karte", hybrid: "Satellit" };
 
@@ -79,14 +78,10 @@ function loadMaps() {
   }
   return Promise.all([importLibrary("maps"), importLibrary("marker"), importLibrary("core")]) as Promise<any[]>;
 }
-const readBase = (): Base => {
-  try {
-    // Standard: helle Straßenkarte; Satellit nur, wenn der Nutzer ihn gewählt hat
-    return localStorage.getItem(STORE) === "hybrid" ? "hybrid" : "roadmap";
-  } catch {
-    return "roadmap";
-  }
-};
+/** Start immer mit Satellitenbild (mit Beschriftung); Umschalten gilt nur für den Besuch */
+const START_BASE: Base = "hybrid";
+/** Startansicht in 3D: geneigte Kamera, damit Tal und Strecke räumlich wirken */
+const OVERVIEW_TILT = 50;
 
 /** 3D-Bus als WebGL-Ebene über der Google-Karte */
 function createBusOverlay(g: any, getLatest: () => MapBus[], onReady: () => void) {
@@ -157,7 +152,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
   const lib = useRef<any>(null);
   const [ready, setReady] = useState(false);
   const [err, setErr] = useState<string | null>(KEY ? null : "Google-Kartenschlüssel fehlt (NEXT_PUBLIC_GOOGLE_MAPS_KEY in web/.env.local).");
-  const [base, setBase] = useState<Base>("roadmap");
+  const [base, setBase] = useState<Base>(START_BASE);
   const polys = useRef<any[]>([]);
   const stopMarkers = useRef<any[]>([]);
   const pointMarkers = useRef<any[]>([]);
@@ -182,8 +177,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
     loadMaps()
       .then(([maps, marker, core]) => {
         if (!alive || !el.current) return;
-        const b = readBase();
-        setBase(b);
+        const b = START_BASE;
         const m = new maps.Map(el.current, {
           center: { lat: 47.615, lng: 7.905 },
           zoom: 14,
@@ -221,13 +215,10 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
 
   const switchBase = (b: Base) => {
     setBase(b);
-    try {
-      localStorage.setItem(STORE, b);
-    } catch {}
     map.current?.setMapTypeId(b);
   };
 
-  // Linien wie im Liniennetzplan: weiche Schattenkante, weiße Kontur, Linienfarbe
+  // Linien fein und halbtransparent
   useEffect(() => {
     if (!ready) return;
     const { Polyline } = lib.current;
@@ -238,9 +229,9 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
       const o = l.opacity ?? 0.95;
       const z = 2 + i * 3;
       return [
-        new Polyline({ map: map.current, path, strokeColor: "#0b0c0e", strokeOpacity: o * 0.28, strokeWeight: w + 6, zIndex: z, clickable: false }),
-        new Polyline({ map: map.current, path, strokeColor: "#ffffff", strokeOpacity: o * 0.92, strokeWeight: w + 3, zIndex: z + 1, clickable: false }),
-        new Polyline({ map: map.current, path, strokeColor: l.color, strokeOpacity: Math.min(1, o + 0.05), strokeWeight: w, zIndex: z + 2, clickable: false }),
+        // feine helle Kante, darauf die Linienfarbe halbtransparent: Straße und Bus bleiben sichtbar
+        new Polyline({ map: map.current, path, strokeColor: "#ffffff", strokeOpacity: o * 0.35, strokeWeight: w + 2, zIndex: z + 1, clickable: false }),
+        new Polyline({ map: map.current, path, strokeColor: l.color, strokeOpacity: o, strokeWeight: w, zIndex: z + 2, clickable: false }),
       ];
     });
   }, [lines, ready]);
@@ -301,6 +292,15 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
     if (pad.left + pad.right > W * 0.8 || pad.top + pad.bottom > H * 0.85) pad = { top: 60, bottom: Math.round(H * 0.45), left: 24, right: 24 };
     m.moveCamera({ tilt: 0, heading: 0 });
     m.fitBounds(b, pad);
+    // danach in 3D neigen und näher heran (die Neigung staucht den hinteren Teil).
+    // Gezoomt wird um die Mitte der Strecke, damit sie im freien Kartenbereich bleibt.
+    const once = m.addListener("idle", () => {
+      once.remove();
+      const dz = 0.55, k = 1 / 2 ** dz;
+      const c = m.getCenter(), p = b.getCenter();
+      const center = { lat: p.lat() + (c.lat() - p.lat()) * k, lng: p.lng() + (c.lng() - p.lng()) * k };
+      m.moveCamera({ center, tilt: OVERVIEW_TILT, zoom: (m.getZoom() ?? 14) + dz });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, ready]);
 
@@ -308,7 +308,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
   const camOn = Boolean(follow);
   const camWas = useRef(false);
   useEffect(() => {
-    if (!camOn && camWas.current) map.current?.moveCamera({ tilt: 0, heading: 0 });
+    if (!camOn && camWas.current) map.current?.moveCamera({ tilt: OVERVIEW_TILT, heading: 0 });
     camWas.current = camOn;
   }, [camOn]);
 

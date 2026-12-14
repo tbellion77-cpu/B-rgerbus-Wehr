@@ -53,7 +53,7 @@
   background: transparent;
   color: var(--mute);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.01em;
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -77,18 +77,18 @@
   }
   .seg .on:hover {
     background: var(--signal-soft);
-    color: #120a04;
+    color: var(--on-signal);
   }
 }
 .seg .on,
 .zoom .on {
   background: var(--signal);
-  color: #120a04;
+  color: var(--on-signal);
 }
 
 /* Fahrzeug-Marker */
 .veh {
-  --c: #f2a516;
+  --c: var(--signal);
   /* absolut wie .maplibregl-marker – relativ würde die Marker im Fluss nebeneinander verschieben */
   position: absolute;
   width: 34px;
@@ -143,7 +143,7 @@
 }
 .veh[data-sel="true"] .dot {
   transform: scale(1.18);
-  box-shadow: 0 0 0 4px rgba(242, 165, 22, 0.35), 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 4px rgba(var(--signal-rgb), 0.35), 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 .tag {
   position: absolute;
@@ -154,7 +154,7 @@
   border-radius: 8px;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--bone);
   background: rgba(var(--bgc), 0.72);
   border: 1px solid rgba(var(--fg), 0.08);
@@ -204,7 +204,7 @@
   white-space: nowrap;
 }
 .pickup {
-  --pc: #f2a516;
+  --pc: var(--signal);
 }
 .drop {
   --pc: #f3f0ea;
@@ -225,7 +225,7 @@
   padding: 5px 10px;
   border-radius: 10px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--bone);
   background: rgba(var(--bgc), 0.9);
   border: 1px solid rgba(var(--fg), 0.16);
@@ -305,7 +305,7 @@
   height: 38px;
   font-size: 20px;
   border-width: 3.5px;
-  box-shadow: 0 0 0 3px #fff, 0 0 0 8px rgba(242, 165, 22, 0.55), 0 6px 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 3px #fff, 0 0 0 8px rgba(var(--signal-rgb), 0.55), 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 /* Übersicht: Haltestellen als Punkte mit grüner Kante */
 .far .hsign:not(.mine) {

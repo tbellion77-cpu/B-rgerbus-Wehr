@@ -1,16 +1,19 @@
 :root {
-  /* BürgerBus Wehr – Farbtokens. Standard: hell (Papierweiß, Graphit-Schrift, Bus-Gelb als Akzent) */
-  --ink: #f3f1ec; /* Seitengrund */
+  /* BürgerBus Wehr – Farbtokens nach wehr.de: Weiß, Anthrazit-Schrift, Wehr-Rot als Akzent, Dunkelblau */
+  --ink: #f6f6f4; /* Seitengrund */
   --ink-2: #ffffff; /* Flächen, Eingabefelder */
-  --ink-3: #ebe8e1;
-  --bone: #16191e; /* Schrift */
-  --mute: #4a4f58;
-  --mute-2: #6a6f78;
-  --fg: 22, 25, 30; /* für rgba(var(--fg), a): Linien, Flächen */
+  --ink-3: #efefec;
+  --bone: #2b2b2b; /* Schrift */
+  --mute: #5b5e64;
+  --mute-2: #73767c;
+  --fg: 43, 43, 43; /* für rgba(var(--fg), a): Linien, Flächen */
   --bgc: 255, 255, 255; /* für rgba(var(--bgc), a): Glas über der Karte */
-  --signal: #f2a516;
-  --signal-soft: #ffc24a;
-  --signal-text: #9a5800; /* Akzent als Schrift, kontraststark auf Weiß */
+  --signal: #c41e24; /* Wehr-Rot */
+  --signal-soft: #e0323c;
+  --signal-rgb: 196, 30, 36;
+  --signal-text: #b51b21; /* Akzent als Schrift, kontraststark auf Weiß */
+  --on-signal: #ffffff;
+  --navy: #013859; /* Dunkelblau der Stadt-Website */
   --glass: rgba(255, 255, 255, 0.84);
   --glass-strong: rgba(255, 255, 255, 0.95);
   --card: rgba(22, 25, 30, 0.035);
@@ -42,7 +45,11 @@
   --mute-2: #8d9098;
   --fg: 255, 255, 255;
   --bgc: 14, 15, 18;
-  --signal-text: #f2a516;
+  --signal: #e0323c;
+  --signal-soft: #eb4b55;
+  --signal-rgb: 235, 62, 74;
+  --signal-text: #ff7a82;
+  --navy: #8fc3e6;
   --glass: rgba(20, 21, 25, 0.7);
   --glass-strong: rgba(20, 21, 25, 0.86);
   --card: rgba(255, 255, 255, 0.035);
@@ -73,7 +80,8 @@ body {
   color: var(--bone);
   font-family: var(--sans);
   font-size: 17px;
-  line-height: 1.5;
+  line-height: 1.55;
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
@@ -96,7 +104,7 @@ button {
 }
 ::selection {
   background: var(--signal);
-  color: #14161a;
+  color: var(--on-signal);
 }
 :focus-visible {
   outline: 3px solid var(--signal-text);
@@ -116,7 +124,7 @@ button {
 
 .eyebrow {
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--mute);
@@ -166,7 +174,7 @@ button {
 .btn-signal {
   background: var(--signal);
   border-color: var(--signal);
-  color: #140a03;
+  color: var(--on-signal);
 }
 .btn-signal:hover {
   background: var(--signal-soft);
@@ -212,7 +220,7 @@ button {
   color: var(--ink);
 }
 .chip b {
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.7;
 }
 
