@@ -1,24 +1,27 @@
 :root {
-  /* BürgerBus Wehr: Graphit mit Bus-Gelb */
-  --ink: #0b0c0e;
-  --ink-2: #131417;
-  --ink-3: #1c1d21;
-  --bone: #f3f0ea;
+  /* BürgerBus Wehr – Farbtokens. Standard: hell (Papierweiß, Graphit-Schrift, Bus-Gelb als Akzent) */
+  --ink: #f3f1ec; /* Seitengrund */
+  --ink-2: #ffffff; /* Flächen, Eingabefelder */
+  --ink-3: #ebe8e1;
+  --bone: #16191e; /* Schrift */
+  --mute: #4a4f58;
+  --mute-2: #6a6f78;
+  --fg: 22, 25, 30; /* für rgba(var(--fg), a): Linien, Flächen */
+  --bgc: 255, 255, 255; /* für rgba(var(--bgc), a): Glas über der Karte */
   --signal: #f2a516;
   --signal-soft: #ffc24a;
-  --mute: #b4b6bd;
-  --mute-2: #8d9098;
-  /* Leitstand: Graphit-Glas */
-  --glass: rgba(20, 21, 25, 0.7);
-  --glass-strong: rgba(20, 21, 25, 0.86);
-  --card: rgba(255, 255, 255, 0.035);
-  --card-hover: rgba(255, 255, 255, 0.06);
-  --line: rgba(255, 255, 255, 0.08);
-  --line-2: rgba(255, 255, 255, 0.14);
-  --ok: #5fd68a;
-  --warn: #f2b44a;
-  --alert: #e5484d;
-  --wa: #3fcf74;
+  --signal-text: #9a5800; /* Akzent als Schrift, kontraststark auf Weiß */
+  --glass: rgba(255, 255, 255, 0.84);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --card: rgba(22, 25, 30, 0.035);
+  --card-hover: rgba(22, 25, 30, 0.07);
+  --line: rgba(22, 25, 30, 0.1);
+  --line-2: rgba(22, 25, 30, 0.16);
+  --shadow: 0 18px 50px rgba(22, 25, 30, 0.16), 0 2px 6px rgba(22, 25, 30, 0.06);
+  --ok: #138a4b;
+  --warn: #b26a00;
+  --alert: #c8323a;
+  --wa: #1f9d55;
   --serif: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -27,6 +30,29 @@
   --r-sm: 14px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+/* Dunkel: Graphit mit Bus-Gelb */
+:root[data-theme="dark"] {
+  --ink: #0b0c0e;
+  --ink-2: #141518;
+  --ink-3: #1d1e22;
+  --bone: #f3f0ea;
+  --mute: #b4b6bd;
+  --mute-2: #8d9098;
+  --fg: 255, 255, 255;
+  --bgc: 14, 15, 18;
+  --signal-text: #f2a516;
+  --glass: rgba(20, 21, 25, 0.7);
+  --glass-strong: rgba(20, 21, 25, 0.86);
+  --card: rgba(255, 255, 255, 0.035);
+  --card-hover: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --ok: #3fd07f;
+  --warn: #f2b44a;
+  --alert: #e5484d;
   color-scheme: dark;
 }
 
@@ -70,10 +96,10 @@ button {
 }
 ::selection {
   background: var(--signal);
-  color: var(--ink);
+  color: #14161a;
 }
 :focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 3px solid var(--signal-text);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -85,7 +111,7 @@ button {
   border-radius: var(--r);
   backdrop-filter: blur(22px) saturate(1.35);
   -webkit-backdrop-filter: blur(22px) saturate(1.35);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(var(--fg), 0.04);
 }
 
 .eyebrow {
@@ -102,7 +128,7 @@ button {
   letter-spacing: -0.01em;
 }
 .serif em {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 
 .num {
@@ -128,7 +154,7 @@ button {
 }
 .btn:hover {
   background: var(--card-hover);
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(var(--fg), 0.22);
 }
 .btn:active {
   transform: scale(0.97);
@@ -202,11 +228,11 @@ button {
 .scroll {
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+  scrollbar-color: rgba(var(--fg), 0.12) transparent;
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(12, 13, 15, 0.6) !important;
+  background: rgba(var(--bgc), 0.6) !important;
   color: var(--mute-2) !important;
   font-size: 10px !important;
 }

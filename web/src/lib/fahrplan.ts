@@ -273,13 +273,20 @@ export function nextDepartures(stopId: string, t: number, n = 8): Departure[] {
   return out.sort((a, b) => a.dep - b.dep).slice(0, n);
 }
 
-/** Erster Betriebstag ab heute: Zeitfenster aller Runden (für die Zeitraffer-Schleife) */
-export function serviceWindow(now: number): { from: number; to: number } | null {
-  for (let i = 0; i < 14; i++) {
-    const rs = roundsOf(addDays(midnight(now), i));
-    if (rs.length) return { from: rs[0].start - MIN, to: rs[rs.length - 1].end + 2 * MIN };
-  }
-  return null;
+/** Betriebszeiten je Tagestyp laut Fahrplan, z. B. { days: "Mo · Mi · Fr", from: "08:00", to: "12:32" } */
+const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+export const SERVICE_HOURS = Object.entries(NET.rounds).map(([type, rs]) => {
+  const last = rs[rs.length - 1];
+  const lines = LINES.filter((l) => l.linie !== "5" || last.l5);
+  const end = toMin(last.start) + Math.max(...lines.map((l) => l.stops[l.stops.length - 1].t));
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return { days: NET.days[type].map((d) => WD[d]).join(" · "), from: rs[0].start, to: hhmm(end) };
+});
+
+/** Punkt für die Liniennummer auf der Karte (Anteil f der Strecke) */
+export function linePoint(linie: string, f: number) {
+  const { lon, lat } = along(prep(LINE[linie].shape), f);
+  return { lon, lat };
 }
 
 /** Alle Linienstrecken als Polylinien */

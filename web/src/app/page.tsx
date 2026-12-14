@@ -3,12 +3,13 @@
 // Fahrgast-Ansicht BürgerBus Wehr: Wo ist der Bus? Haltestelle wählen → nächste Abfahrten → Abfahrt antippen →
 // Bus live verfolgen (Strecke von oben oder Mitfahren in 3D). Direktlink, z. B. QR-Code am Halt: /?halt=hauptstr
 // Position nach Fahrplan berechnet, bis ein GPS-Tracker angebunden ist (Phase 2).
-// Fährt der Bus gerade nicht, spielt die Seite den nächsten Betriebstag im Zeitraffer ab (Pausen übersprungen).
+// Immer Echtzeit: fährt der Bus gerade nicht, zeigt die Seite die nächste Fahrt und die Betriebszeiten.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import BusMap from "@/components/map/LazyBusMap";
-import type { MapBus, MapLine, MapPoint } from "@/components/map/BusMap";
-import { IBus, IClock, IPause, IPin, IPlay } from "@/components/Icons";
+import type { MapBadge, MapBus, MapLine, MapPoint } from "@/components/map/BusMap";
+import { IMoon, IPin, ISun } from "@/components/Icons";
+import { Logo } from "@/components/Logo";
 import {
   LINE,
   LINES,
@@ -17,14 +18,14 @@ import {
   SOURCE,
   STOPS,
   STOP_LIST,
+  SERVICE_HOURS,
   busAt,
+  linePoint,
   linesAt,
   midnight,
   nextDepartures,
   nextRoundStart,
   progressOn,
-  roundAt,
-  serviceWindow,
   splitShape,
   type Departure,
 } from "@/lib/fahrplan";
@@ -39,15 +40,6 @@ export default function Page() {
   );
 }
 
-interface Sim {
-  base: number;
-  real: number;
-  speed: number;
-  prev?: number;
-  loop?: { from: number; to: number };
-}
-const LOOP_SPEED = 60; // 1 Minute Fahrplan pro Sekunde
-const TRIP_SPEED = 6;
 const VORLAUF = 10 * MIN; // Live-Ortung ab 10 Min. vor der Abfahrt an Ihrer Haltestelle
 
 const fmt = (t: number) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -74,7 +66,6 @@ function App() {
     return h && STOPS[h] ? h : null;
   });
   const [selKey, setSelKey] = useState<string | null>(null);
-  const [sim, setSim] = useState<Sim | null>(null);
   const [, tick] = useState(0);
   const [env, setEnv] = useState<{ map: boolean; desktop: boolean } | null>(null);
   const [open, setOpen] = useState(false);
@@ -84,6 +75,17 @@ function App() {
   const [view, setView] = useState<"route" | "3d">(() => (q.get("ansicht") === "strecke" ? "route" : "3d"));
   const [lineSel, setLineSel] = useState<string | null>(() => (q.get("linie") && LINE[q.get("linie")!] ? q.get("linie") : null));
   const [busCard, setBusCard] = useState(false);
+  const [dark, setDark] = useState(false);
+  useEffect(() => setDark(document.documentElement.dataset.theme === "dark"), []);
+  const toggleTheme = () => {
+    const d = !dark;
+    setDark(d);
+    if (d) document.documentElement.dataset.theme = "dark";
+    else delete document.documentElement.dataset.theme;
+    try {
+      localStorage.setItem("bb-theme", d ? "dark" : "light");
+    } catch {}
+  };
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 900px)");
@@ -106,39 +108,8 @@ function App() {
     history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
   }, [stopId, lineSel, view]);
 
-  const clock = useCallback(() => {
-    if (!sim) return Date.now();
-    const t = sim.base + (Date.now() - sim.real) * sim.speed;
-    if (!sim.loop) return t;
-    const span = sim.loop.to - sim.loop.from;
-    return sim.loop.from + ((((t - sim.loop.from) % span) + span) % span);
-  }, [sim]);
+  const clock = useCallback(() => Date.now(), []);
   const now = clock();
-
-  const startLoop = useCallback(() => {
-    const w = serviceWindow(Date.now());
-    if (w) setSim({ base: w.from, real: Date.now(), speed: LOOP_SPEED, loop: w });
-  }, []);
-  // Autoplay, wenn der Bus gerade nicht fährt
-  useEffect(() => {
-    if (!roundAt(Date.now())) startLoop();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // In der Schleife Pausen zwischen den Runden überspringen
-  const secKey = Math.floor(now / 1000);
-  const lastJump = useRef(0);
-  useEffect(() => {
-    if (!sim?.loop || !sim.speed || Date.now() - lastJump.current < 700) return;
-    const t = clock();
-    if (roundAt(t)) return;
-    lastJump.current = Date.now();
-    const n = nextRoundStart(t);
-    setSim({ ...sim, base: n && n < sim.loop.to ? n - 20_000 : sim.loop.from, real: Date.now() });
-  }, [secKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const togglePause = () => {
-    if (!sim) return;
-    const t = clock();
-    setSim(sim.speed ? { ...sim, base: t, real: Date.now(), prev: sim.speed, speed: 0 } : { ...sim, base: t, real: Date.now(), speed: sim.prev ?? LOOP_SPEED });
-  };
 
   const deps = useMemo(() => (stopId ? nextDepartures(stopId, now, 8) : []), [stopId, Math.floor(now / 15_000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel: Departure | null = useMemo(() => deps.find((d) => d.key === selKey) ?? null, [deps, selKey]);
@@ -149,7 +120,6 @@ function App() {
   const pickStop = (id: string) => {
     setStopId(id);
     setSelKey(null);
-    if (!sim?.loop) setSim(null);
     setQuery("");
     setLineSel(null);
     setBusCard(false);
@@ -160,12 +130,10 @@ function App() {
     setSelKey(null);
     setLineSel(null);
     setQuery("");
-    if (sim && !sim.loop) startLoop();
     setOpen(false);
   };
   const pickDep = (d: Departure) => {
     setSelKey(d.key);
-    if (sim?.loop) setSim({ base: Math.max(d.trip.start - 2 * MIN, d.dep - VORLAUF) - 10_000, real: Date.now(), speed: TRIP_SPEED });
     setOpen(false);
   };
   const followBus = () => {
@@ -177,7 +145,6 @@ function App() {
     setBusCard(false);
     const d = nextDepartures(nx.id, clock(), 4).find((x) => x.trip.key === b.trip.key);
     setSelKey(d?.key ?? null);
-    if (sim?.loop) setSim({ base: clock(), real: Date.now(), speed: TRIP_SPEED });
     setOpen(false);
   };
 
@@ -232,8 +199,8 @@ function App() {
       id: `l${x.linie}`,
       coords: x.coords,
       color: x.color,
-      width: lineSel || x.linie === active ? 5 : 3.5,
-      opacity: lineSel || !active || x.linie === active ? 0.95 : 0.55,
+      width: lineSel || x.linie === active ? 6 : 4.5,
+      opacity: lineSel || !active || x.linie === active ? 0.95 : 0.6,
     }));
   }, [sel, stopId, progKey, lineSel, bus?.trip.linie]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -249,6 +216,13 @@ function App() {
     if (nextStopId && nextStopId !== stopId) out.push({ id: `n-${nextStopId}`, lon: STOPS[nextStopId].lon, lat: STOPS[nextStopId].lat, label: `Nächster Halt: ${STOPS[nextStopId].name}` });
     return out;
   }, [stopId, nextStopId]);
+
+  // Liniennummern auf der Karte (Übersicht und Linienauswahl)
+  const badges = useMemo<MapBadge[]>(() => {
+    if (sel) return [];
+    const show = lineSel ? [lineSel] : stopId ? linesAt(stopId) : LINES.map((l) => l.linie);
+    return show.map((l) => ({ id: `b${l}`, ...linePoint(l, 0.5), text: l, color: LINE[l].color }));
+  }, [sel, stopId, lineSel]);
 
   const results = useMemo(() => {
     const k = norm(query);
@@ -290,9 +264,16 @@ function App() {
 
   let title: React.ReactNode;
   let sub: string;
+  const nextRun = bus ? null : nextRoundStart(now);
   if (phase === "pick") {
-    title = <>Wo ist der <em>Bürgerbus?</em></>;
-    sub = bus ? `Der Bus fährt ${sim?.loop ? "laut Fahrplan" : "gerade"} Linie ${bus.trip.linie} (${LINE[bus.trip.linie].name}). Haltestelle wählen oder Bus antippen.` : "Haltestelle wählen, dann Ihre Abfahrt antippen.";
+    if (bus) {
+      const nx = bus.trip.st.find((x) => x.t > now);
+      title = <>Der Bürgerbus ist <em>unterwegs</em></>;
+      sub = `Linie ${bus.trip.linie} · ${LINE[bus.trip.linie].name}${nx ? ` · nächster Halt ${STOPS[nx.id].name} um ${fmt(nx.t)} Uhr` : ""}`;
+    } else {
+      title = nextRun ? <>Nächste Fahrt <em>{dayLabel(nextRun, now) || "heute "}{fmt(nextRun)} Uhr</em></> : <>Derzeit kein Betrieb</>;
+      sub = "Ab Hauptstraße. Haltestelle wählen, um Ihre Abfahrtszeiten zu sehen.";
+    }
   } else if (phase === "stop") {
     const n = deps[0];
     title = <>{STOPS[stopId!].name}</>;
@@ -305,7 +286,7 @@ function App() {
       title = m <= 1 ? <>Der Bus ist <em>gleich da</em></> : <>Der Bus ist in <em>{m} Min.</em> da</>;
     } else if (phase === "boarding") title = <>Der Bus <em>ist da</em></>;
     else title = <>Gute Fahrt!</>;
-    sub = phase === "wait" ? `Live-Ortung ab ${fmt(win!.from)} Uhr · Linie ${d.linie} (${L!.name})` : `Linie ${d.linie} (${L!.name}) · ab ${STOPS[stopId!].name} ${fmt(d.dep)} Uhr`;
+    sub = phase === "wait" ? `Live-Ansicht ab ${fmt(win!.from)} Uhr · Linie ${d.linie} (${L!.name})` : `Linie ${d.linie} (${L!.name}) · ab ${STOPS[stopId!].name} ${fmt(d.dep)} Uhr`;
   }
 
   const visible = env.desktop ? 0 : open ? sizes.full : sizes.peek;
@@ -415,47 +396,27 @@ function App() {
     </div>
   );
 
-  const simTag = sim && <span className={s.simTag}>{sim.speed ? `Zeitraffer ${sim.speed}×` : "Pausiert"}</span>;
+  const clockLabel = `${new Date(now).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })} · ${fmt(now)} Uhr`;
   const peek = (
     <>
-      <div className={s.partner}>
-        <span className={s.badge} aria-hidden="true">
-          <IBus />
-        </span>
-        <span>
-          <b>{sel ? `Linie ${sel.linie} · ${L!.name}` : "BürgerBus Wehr"}</b>
-          Ehrenamtlich unterwegs in Wehr und Öflingen
-        </span>
-        {(stopId || lineSel) && (
-          <button type="button" className={s.close} onClick={closeStop} aria-label="Zur Übersicht">
-            <span aria-hidden="true">×</span> Übersicht
-          </button>
-        )}
-      </div>
       <div className={s.status}>
-        {sel && (
-          <div className={s.live}>
-            <span className={inWindow ? s.dot : s.off} />
-            {inWindow ? "Live-Ortung aktiv" : "Live-Ortung startet automatisch"}
-            {simTag}
-          </div>
-        )}
-        {!sel && sim?.loop && (
-          <div className={s.live}>
-            <span className={sim.speed ? s.dot : s.off} />
-            Fahrplan {new Date(now).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })} · {fmt(now)} Uhr
-            {simTag}
-          </div>
-        )}
-        {!sel && !sim && bus && (
-          <div className={s.live}>
-            <span className={s.dot} />
-            Live: Bürgerbus auf Linie {bus.trip.linie}
-          </div>
-        )}
-        <h1 key={`${stopId}-${sel?.key}-${phase}`} className={s.swap}>
-          {title}
-        </h1>
+        <div className={s.live}>
+          <span className={(sel ? inWindow : bus) ? s.dot : s.off} />
+          <span className={s.liveText}>
+            {sel ? (inWindow ? "Live nach Fahrplan" : "Live-Ansicht startet automatisch") : bus ? `Bus unterwegs · Linie ${bus.trip.linie}` : "Zurzeit keine Fahrt"}
+          </span>
+          <time className={s.now}>{clockLabel}</time>
+        </div>
+        <div className={s.headRow}>
+          <h1 key={`${stopId}-${sel?.key}-${phase}`} className={s.swap}>
+            {title}
+          </h1>
+          {(stopId || lineSel) && (
+            <button type="button" className={s.close} onClick={closeStop} aria-label="Zur Übersicht">
+              <span aria-hidden="true">×</span> Übersicht
+            </button>
+          )}
+        </div>
         <p className={s.sub}>{sub}</p>
         {nextStopId && (
           <p className={s.nextStop}>
@@ -464,28 +425,24 @@ function App() {
         )}
       </div>
       {!stopId && !lineSel && search}
-      {!sel && sim && (
-        <div className={s.playRow}>
-          {sim.loop ? (
-            <button type="button" className="btn" onClick={togglePause}>
-              {sim.speed ? <IPause /> : <IPlay />} {sim.speed ? "Pause" : "Weiter"}
-            </button>
-          ) : (
-            <button type="button" className="btn" onClick={startLoop}>
-              <IPlay /> Betriebstag
-            </button>
-          )}
-          <button type="button" className="btn" onClick={() => setSim(null)}>
-            <IClock /> Echtzeit
-          </button>
-        </div>
-      )}
-      {!sim && !bus && !stopId && (
-        <button type="button" className={`btn ${s.demoBtn}`} onClick={startLoop}>
-          <IPlay /> Betriebstag abspielen
-        </button>
-      )}
     </>
+  );
+
+  const hours = (
+    <div className={s.field}>
+      <span>Betriebszeiten</span>
+      <dl className={s.hours}>
+        {SERVICE_HOURS.map((h) => (
+          <div key={h.days}>
+            <dt>{h.days}</dt>
+            <dd>
+              {h.from} – {h.to} Uhr
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <small className={s.hint}>Nicht an Wochenenden und gesetzlichen Feiertagen. Start und Ziel jeder Runde: Hauptstraße.</small>
+    </div>
   );
 
   const more = (
@@ -538,26 +495,13 @@ function App() {
           )}
         </div>
       )}
-      {stopId && (
-        <div className={s.actions}>
-          {sim && !sim.loop && (
-            <button type="button" className="btn" onClick={startLoop}>
-              <IPlay /> Betriebstag
-            </button>
-          )}
-          {sim && (
-            <button type="button" className="btn" onClick={() => setSim(null)}>
-              <IClock /> Echtzeit
-            </button>
-          )}
-        </div>
-      )}
+      {!stopId && !sel && hours}
       <details className={s.why}>
         <summary>So funktioniert die Live-Karte</summary>
         <div>
           <ul>
             <li>Haltestelle eintippen oder „Nähe“ drücken, dann die gewünschte Abfahrt antippen.</li>
-            <li>Ab 10 Minuten vor der Abfahrt sehen Sie, wo der Bus gerade ist und wann er bei Ihnen ankommt.</li>
+            <li>Ab 10 Minuten vor der Abfahrt sehen Sie, wo der Bus laut Fahrplan gerade ist und wann er bei Ihnen ankommt.</li>
             <li>„Mitfahren 3D“ zeigt die Fahrt aus der Sicht hinter dem Bus, „Strecke“ die ganze Linie von oben.</li>
             <li>Ohne App und ohne Anmeldung, auf jedem Handy; per QR-Code an der Haltestelle.</li>
           </ul>
@@ -578,6 +522,7 @@ function App() {
           onSelect={sel ? undefined : () => setBusCard(true)}
           lines={lines}
           points={points}
+          badges={badges}
           stops={stopMarks}
           onStop={pickStop}
           fitKey={follow3d ? undefined : `${stopId}-${lineSel}-${sel?.key}-${env.desktop ? "d" : open ? "o" : "c"}-${sizes.peek}-${view}`}
@@ -593,9 +538,10 @@ function App() {
 
       <header className={s.top}>
         <div className={s.brand}>
-          <span className={s.wordmark}>
-            <IBus /> BürgerBus <small>Wehr</small>
-          </span>
+          <Logo className={s.wordmark} />
+          <button type="button" className={s.theme} onClick={toggleTheme} aria-label={dark ? "Helle Ansicht" : "Dunkle Ansicht"} title={dark ? "Helle Ansicht" : "Dunkle Ansicht"}>
+            {dark ? <ISun /> : <IMoon />}
+          </button>
         </div>
         {sel && env.map && (
           <div className={s.viewSeg} role="group" aria-label="Ansicht Strecke oder Mitfahren">

@@ -14,3 +14,5 @@ export const IClock = I(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" 
 export const IPlay = I(<path d="M7 4v16l13-8z" fill="currentColor" />);
 export const IPause = I(<path d="M8 4v16M16 4v16" strokeWidth="3" />);
 export const IPin = I(<><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="9" r="2.5" /></>);
+export const ISun = I(<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></>);
+export const IMoon = I(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />);

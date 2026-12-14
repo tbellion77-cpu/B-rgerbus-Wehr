@@ -31,6 +31,14 @@ export interface MapPoint {
   lat: number;
   label: string;
 }
+/** Liniennummer als Plakette auf der Strecke */
+export interface MapBadge {
+  id: string;
+  lon: number;
+  lat: number;
+  text: string;
+  color: string;
+}
 export interface MapStop {
   id: string;
   lon: number;
@@ -47,6 +55,7 @@ interface Props {
   lines: MapLine[];
   points?: MapPoint[];
   stops?: MapStop[];
+  badges?: MapBadge[];
   /** ändert sich → auf Linien/Punkte zoomen */
   fitKey?: string;
   fitPadding?: Pad;
@@ -60,7 +69,7 @@ const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID";
 const STORE = "bb-wehr-karte";
 const ACCENT = 0xf2a516;
 type Base = "hybrid" | "roadmap";
-const BASE_LABEL: Record<Base, string> = { hybrid: "Satellit", roadmap: "Karte" };
+const BASE_LABEL: Record<Base, string> = { roadmap: "Karte", hybrid: "Satellit" };
 
 let configured = false;
 function loadMaps() {
@@ -72,9 +81,10 @@ function loadMaps() {
 }
 const readBase = (): Base => {
   try {
-    return localStorage.getItem(STORE) === "roadmap" ? "roadmap" : "hybrid";
+    // Standard: helle Straßenkarte; Satellit nur, wenn der Nutzer ihn gewählt hat
+    return localStorage.getItem(STORE) === "hybrid" ? "hybrid" : "roadmap";
   } catch {
-    return "hybrid";
+    return "roadmap";
   }
 };
 
@@ -141,16 +151,17 @@ function createBusOverlay(g: any, getLatest: () => MapBus[], onReady: () => void
   return overlay;
 }
 
-export default function BusMap({ getBus, onSelect, onStop, lines, points = [], stops = [], fitKey, fitPadding, follow = null, className }: Props) {
+export default function BusMap({ getBus, onSelect, onStop, lines, points = [], stops = [], badges = [], fitKey, fitPadding, follow = null, className }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const lib = useRef<any>(null);
   const [ready, setReady] = useState(false);
   const [err, setErr] = useState<string | null>(KEY ? null : "Google-Kartenschlüssel fehlt (NEXT_PUBLIC_GOOGLE_MAPS_KEY in web/.env.local).");
-  const [base, setBase] = useState<Base>("hybrid");
+  const [base, setBase] = useState<Base>("roadmap");
   const polys = useRef<any[]>([]);
   const stopMarkers = useRef<any[]>([]);
   const pointMarkers = useRef<any[]>([]);
+  const badgeMarkers = useRef<any[]>([]);
   const busMarker = useRef<{ m: any; el: HTMLButtonElement } | null>(null);
   const latest = useRef<MapBus[]>([]);
   const has3d = useRef(false);
@@ -187,6 +198,10 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
           clickableIcons: false,
         });
         map.current = m;
+        // weit herausgezoomt: Haltestellen als kleine Punkte statt H-Schilder
+        const far = () => el.current?.classList.toggle(s.far, (m.getZoom() ?? 14) < 15);
+        m.addListener("zoom_changed", far);
+        far();
         lib.current = { ...maps, ...marker, ...core, maps: (window as any).google.maps };
         (el.current as any).__gm = m; // Fehlersuche im Browser
         try {
@@ -212,20 +227,38 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
     map.current?.setMapTypeId(b);
   };
 
-  // Linien: dunkle Kontur + Linienfarbe
+  // Linien wie im Liniennetzplan: weiche Schattenkante, weiße Kontur, Linienfarbe
   useEffect(() => {
     if (!ready) return;
     const { Polyline } = lib.current;
     polys.current.forEach((p) => p.setMap(null));
-    polys.current = lines.flatMap((l) => {
+    polys.current = lines.flatMap((l, i) => {
       const path = l.coords.map(([lon, lat]) => ({ lat, lng: lon }));
       const w = l.width ?? 4;
+      const o = l.opacity ?? 0.95;
+      const z = 2 + i * 3;
       return [
-        new Polyline({ map: map.current, path, strokeColor: "#0b0c0e", strokeOpacity: (l.opacity ?? 0.95) * 0.55, strokeWeight: w + 3, zIndex: 1, clickable: false }),
-        new Polyline({ map: map.current, path, strokeColor: l.color, strokeOpacity: l.opacity ?? 0.95, strokeWeight: w, zIndex: 2, clickable: false }),
+        new Polyline({ map: map.current, path, strokeColor: "#0b0c0e", strokeOpacity: o * 0.28, strokeWeight: w + 6, zIndex: z, clickable: false }),
+        new Polyline({ map: map.current, path, strokeColor: "#ffffff", strokeOpacity: o * 0.92, strokeWeight: w + 3, zIndex: z + 1, clickable: false }),
+        new Polyline({ map: map.current, path, strokeColor: l.color, strokeOpacity: Math.min(1, o + 0.05), strokeWeight: w, zIndex: z + 2, clickable: false }),
       ];
     });
   }, [lines, ready]);
+
+  // Liniennummern
+  useEffect(() => {
+    if (!ready) return;
+    const { AdvancedMarkerElement } = lib.current;
+    badgeMarkers.current.forEach((m) => (m.map = null));
+    badgeMarkers.current = badges.map((b) => {
+      const d = document.createElement("div");
+      d.className = s.lbadge;
+      d.style.setProperty("--c", b.color);
+      d.textContent = b.text;
+      d.setAttribute("aria-label", `Linie ${b.text}`);
+      return new AdvancedMarkerElement({ map: map.current, position: { lat: b.lat, lng: b.lon }, content: d, zIndex: 15 });
+    });
+  }, [badges, ready]);
 
   // Haltestellen als H-Schilder (antippbar)
   useEffect(() => {

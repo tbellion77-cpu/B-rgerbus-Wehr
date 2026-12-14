@@ -37,8 +37,8 @@
   padding: 4px;
   gap: 2px;
   border-radius: 14px;
-  background: rgba(17, 18, 21, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(var(--bgc), 0.62);
+  border: 1px solid rgba(var(--fg), 0.09);
   backdrop-filter: blur(18px) saturate(1.3);
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
 }
@@ -68,10 +68,13 @@
 }
 .brand {
   pointer-events: auto;
-  padding: 9px 14px;
-  border-radius: 14px;
-  background: #0e0f12;
+  padding: 8px 16px 8px 8px;
+  border-radius: 16px;
+  background: rgba(var(--bgc), 0.9);
   border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
 }
@@ -94,9 +97,9 @@
   flex-direction: column;
   padding: 0 16px calc(14px + var(--safe-b));
   border-radius: 24px 24px 0 0;
-  background: #141513;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 -18px 46px rgba(0, 0, 0, 0.55);
+  background: var(--ink-2);
+  border-top: 1px solid rgba(var(--fg), 0.14);
+  box-shadow: var(--shadow);
   transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-transition: -webkit-transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
@@ -126,7 +129,7 @@
   width: 44px;
   height: 5px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.35);
+  background: rgba(var(--fg), 0.35);
 }
 .grip:focus-visible span {
   outline: 2px solid var(--signal);
@@ -153,7 +156,7 @@
 .panel {
   position: absolute;
   z-index: 4;
-  top: calc(84px + var(--safe-t));
+  top: calc(94px + var(--safe-t));
   left: 16px;
   max-height: calc(100vh - 100px);
   max-height: calc(100dvh - 100px - var(--safe-t));
@@ -163,9 +166,9 @@
   gap: 12px;
   padding: 18px;
   border-radius: 24px;
-  background: #141513;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+  background: var(--ink-2);
+  border: 1px solid rgba(var(--fg), 0.1);
+  box-shadow: var(--shadow);
   overflow-y: auto;
 }
 .panel .peek {
@@ -223,7 +226,7 @@
   flex: none;
 }
 .dot {
-  background: #2fd27a;
+  background: var(--ok);
   box-shadow: 0 0 0 4px rgba(47, 210, 122, 0.2);
   animation: pulse 1.6s ease-in-out infinite;
 }
@@ -241,17 +244,19 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(242, 165, 22, 0.16);
-  color: var(--signal-soft);
+  color: var(--signal-text);
 }
 .status h1 {
-  margin: 4px 0 0;
-  font-family: var(--font-serif), Georgia, serif;
-  font-weight: 400;
-  font-size: 30px;
-  line-height: 1.08;
+  margin: 8px 0 2px;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 29px;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
 }
 .status h1 em {
-  color: var(--signal);
+  font-style: normal;
+  color: var(--signal-text);
 }
 .swap {
   animation: swap 0.5s var(--ease);
@@ -275,7 +280,7 @@
 .bar {
   height: 4px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--fg), 0.1);
   overflow: hidden;
 }
 .bar span {
@@ -315,7 +320,7 @@
   padding: 8px 12px 8px 8px;
   border-radius: 999px;
   border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--fg), 0.04);
   color: var(--bone);
   font: 600 13px var(--font-sans), system-ui, sans-serif;
   cursor: pointer;
@@ -329,13 +334,13 @@
   align-items: center;
   justify-content: center;
   font-size: 15px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--fg), 0.08);
   flex: none;
 }
 .lines button.on {
   background: var(--signal);
   border-color: var(--signal);
-  color: var(--ink);
+  color: #14161a;
 }
 .lines button.on span {
   background: rgba(11, 12, 14, 0.18);
@@ -345,7 +350,7 @@
   height: 48px;
   border-radius: 14px;
   border: 1px solid var(--line-2);
-  background: #1d1f1c;
+  background: var(--ink-3);
   color: var(--bone);
   padding: 0 12px;
   font: 500 16px var(--font-sans), system-ui, sans-serif;
@@ -357,7 +362,7 @@
   gap: 12px;
   padding: 8px 10px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--fg), 0.04);
   border: 1px solid var(--line);
 }
 .veh > div:last-child {
@@ -447,7 +452,7 @@
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: #141513;
+  background: var(--ink-2);
   border: 3px solid var(--signal);
 }
 .band b {
@@ -465,16 +470,16 @@
   font-style: normal;
   font-size: 15px;
   font-weight: 700;
-  color: #2fd27a;
+  color: var(--ok);
 }
 .me b {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 .me .bandDot {
   background: var(--signal);
 }
 .here .bandDot {
-  border-color: #2fd27a;
+  border-color: var(--ok);
   box-shadow: 0 0 0 5px rgba(47, 210, 122, 0.2);
 }
 
@@ -498,8 +503,9 @@
   min-height: 34px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid rgba(226, 0, 26, 0.55);
-  background: rgba(226, 0, 26, 0.12);
+  border: 1px solid var(--line-2);
+  background: var(--ink-2);
+  box-shadow: 0 1px 2px rgba(var(--fg), 0.06);
   color: var(--bone);
   font: inherit;
   font-size: 16px;
@@ -508,7 +514,7 @@
 }
 .lineChips .on {
   background: var(--lc, #e2001a);
-  border-color: #e2001a;
+  border-color: var(--lc, #e2001a);
   color: #fff;
 }
 /* Haltestellen einer Linie bzw. Fahrtverlauf: senkrechte Linie mit Punkten */
@@ -556,7 +562,7 @@
 }
 .stopList button:hover,
 .stopList button:focus-visible {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--fg), 0.05);
 }
 .stopList i {
   flex: none;
@@ -580,7 +586,7 @@
   white-space: nowrap;
 }
 .stopList .me b {
-  color: var(--signal);
+  color: var(--signal-text);
 }
 .stopList .me i {
   background: var(--signal);
@@ -591,11 +597,11 @@
   opacity: 0.6;
 }
 .trip .past i {
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: rgba(var(--fg), 0.3);
 }
 .trip .here i {
-  border-color: #2fd27a;
-  background: #2fd27a;
+  border-color: var(--ok);
+  background: var(--ok);
   box-shadow: 0 0 0 5px rgba(47, 210, 122, 0.2);
 }
 .trip small {
@@ -603,7 +609,7 @@
   margin: -6px 0 6px 32px;
   font-size: 15px;
   font-weight: 700;
-  color: #2fd27a;
+  color: var(--ok);
 }
 
 /* Handy: keine Unschärfe über der bewegten Karte (flüssiger auf älteren Geräten) */
@@ -611,7 +617,7 @@
   .viewSeg {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background: rgba(17, 18, 21, 0.92);
+    background: rgba(var(--bgc), 0.92);
   }
 }
 
@@ -644,7 +650,7 @@
   height: 48px;
   border-radius: 14px;
   border: 1px solid var(--line-2);
-  background: #1d1f1c;
+  background: var(--ink-3);
   color: var(--bone);
   padding: 0 14px;
   font: 500 16px var(--font-sans), system-ui, sans-serif;
@@ -662,7 +668,7 @@
 }
 .hint {
   font-size: 15px;
-  color: var(--signal-soft);
+  color: var(--mute);
 }
 .results {
   list-style: none;
@@ -705,7 +711,7 @@
   padding: 10px 12px;
   border-radius: 14px;
   border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--fg), 0.03);
   color: var(--bone);
   font: 500 14px var(--font-sans), system-ui, sans-serif;
   text-align: left;
@@ -754,7 +760,7 @@
   font-weight: 700;
 }
 .liveTag {
-  color: #2fd27a;
+  color: var(--ok);
 }
 .inTag {
   color: var(--mute);
@@ -776,7 +782,7 @@
 .why {
   border: 1px solid var(--line-2);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--fg), 0.03);
 }
 .why summary {
   cursor: pointer;
@@ -795,7 +801,7 @@
 .why summary::after {
   content: "+";
   margin-left: auto;
-  color: var(--signal-soft);
+  color: var(--signal-text);
   font-size: 18px;
 }
 .why[open] summary::after {
@@ -847,7 +853,7 @@
   padding: 0 12px;
   border-radius: 12px;
   border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--fg), 0.04);
   color: var(--bone);
   font: inherit;
   font-size: 16px;
@@ -886,7 +892,7 @@
   padding: 14px;
   border-radius: 18px;
   background: rgba(20, 21, 19, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(var(--fg), 0.12);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
   color: var(--bone);
 }
@@ -948,7 +954,7 @@
 }
 .lineChips .on .lnNum {
   background: #fff;
-  color: #e2001a;
+  color: var(--lc, #e2001a);
 }
 .lnRoute {
   width: 100%;
@@ -969,28 +975,74 @@
   color: var(--mute);
 }
 .lineChips .on .lnMeta {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 /* ---------- BürgerBus ---------- */
 .wordmark {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  gap: 11px;
   color: var(--bone);
 }
-.wordmark svg {
-  width: 26px;
-  height: 26px;
-  color: var(--signal);
+.wordmark > svg {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.wordmark > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.wordmark b {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .wordmark small {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
+  letter-spacing: 0.04em;
   color: var(--mute);
+}
+.liveText {
+  min-width: 0;
+}
+.now {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.headRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.hours {
+  margin: 0;
+  display: grid;
+  gap: 1px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+}
+.hours > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(var(--fg), 0.035);
+}
+.hours dt {
+  font-weight: 700;
+}
+.hours dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--signal-text);
 }
 .badge {
   flex: none;
@@ -1010,4 +1062,25 @@
   display: block;
   font-size: 14px;
   color: var(--warn);
+}
+
+/* Hell/Dunkel-Umschalter in der Kopfleiste */
+.theme {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--card);
+  color: var(--bone);
+  cursor: pointer;
+}
+.theme:hover {
+  background: var(--card-hover);
+}
+.theme svg {
+  width: 20px;
+  height: 20px;
 }
