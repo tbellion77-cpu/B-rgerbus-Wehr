@@ -8,7 +8,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import BusMap from "@/components/map/LazyBusMap";
 import type { MapBadge, MapBus, MapLine, MapPoint } from "@/components/map/BusMap";
-import { IMoon, IPin, ISun } from "@/components/Icons";
+import { IChevron, IHistory, IMoon, IPin, ISearch, ISun } from "@/components/Icons";
 import { Logo } from "@/components/Logo";
 import {
   LINE,
@@ -30,6 +30,7 @@ import {
   type Departure,
 } from "@/lib/fahrplan";
 import Drawer from "./Drawer";
+import RouteStrip from "./RouteStrip";
 import s from "./page.module.css";
 
 export default function Page() {
@@ -44,6 +45,9 @@ const VORLAUF = 10 * MIN; // Live-Ortung ab 10 Min. vor der Abfahrt an Ihrer Hal
 
 const fmt = (t: number) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
+/** Schnellwahl, bis Fahrgäste eigene Haltestellen gewählt haben */
+const QUICK = ["hauptstr", "ekz", "novartis", "kirche"];
+
 function dayLabel(t: number, now: number) {
   const d = midnight(t), n = midnight(now);
   if (d === n) return "";
@@ -76,15 +80,20 @@ function App() {
   const [lineSel, setLineSel] = useState<string | null>(() => (q.get("linie") && LINE[q.get("linie")!] ? q.get("linie") : null));
   const [busCard, setBusCard] = useState(false);
   const [dark, setDark] = useState(false);
+  // zuletzt gewählte Haltestellen, nur im Browser des Fahrgasts gespeichert
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem("bb-recent") || "[]");
+      if (Array.isArray(r)) setRecent(r.filter((x) => typeof x === "string" && STOPS[x]).slice(0, 3));
+    } catch {}
+  }, []);
   useEffect(() => setDark(document.documentElement.dataset.theme === "dark"), []);
   const toggleTheme = () => {
     const d = !dark;
     setDark(d);
     if (d) document.documentElement.dataset.theme = "dark";
     else delete document.documentElement.dataset.theme;
-    try {
-      localStorage.setItem("bb-theme", d ? "dark" : "light");
-    } catch {}
   };
 
   useEffect(() => {
@@ -119,6 +128,13 @@ function App() {
 
   const pickStop = (id: string) => {
     setStopId(id);
+    setRecent((r) => {
+      const n = [id, ...r.filter((x) => x !== id)].slice(0, 3);
+      try {
+        localStorage.setItem("bb-recent", JSON.stringify(n));
+      } catch {}
+      return n;
+    });
     setSelKey(null);
     setQuery("");
     setLineSel(null);
@@ -245,15 +261,19 @@ function App() {
     if (!lineSel) return null;
     const l = LINE[lineSel];
     const t0 = clock();
-    const seen = new Set<string>();
-    return {
-      l,
-      rows: l.stops
-        .filter((x, i) => i < l.stops.length - 1 && !seen.has(x.id) && seen.add(x.id))
-        .map((x) => ({ id: x.id, next: nextDepartures(x.id, t0, 12).find((d) => d.linie === l.linie) ?? null })),
-    };
-  }, [lineSel, minuteKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    // die laufende bzw. nächste Fahrt dieser Linie, damit die Zeiten von oben nach unten durchlaufen
+    const run = bus?.trip.linie === lineSel ? bus.trip : null;
+    const trip = run ?? nextDepartures(l.stops[0].id, t0, 12).find((d) => d.linie === l.linie && d.idx === 0)?.trip ?? null;
+    return { l, trip };
+  }, [lineSel, minuteKey, bus?.trip.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Desktop: Fahrtverlauf im Panel zum Bus bzw. zu Ihrem Halt mitscrollen
+  const busStep = sel && inWindow ? sel.trip.st.filter((x) => now >= x.t).length : -1;
+  useEffect(() => {
+    if (!env?.desktop || !selKey) return;
+    const el = document.querySelector(`.${s.trip} .${s.here}`) ?? document.querySelector(`.${s.trip} .${s.me}`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [env?.desktop, selKey, busStep]);
   if (!env) return <main className={s.page} />;
 
   // ---------- Texte ----------
@@ -276,31 +296,55 @@ function App() {
     }
   } else if (phase === "stop") {
     const n = deps[0];
-    title = <>{STOPS[stopId!].name}</>;
+    // Umbruchstellen nach „/“, damit lange Haltestellennamen nicht über den Rand laufen
+    const nm = STOPS[stopId!].name.replace(/\//g, "/\u200b");
+    title = <span className={nm.length > 24 ? s.longTitle : undefined}>{nm}</span>;
     sub = n ? `Nächste Abfahrt ${dayLabel(n.dep, now)}${fmt(n.dep)} Uhr · Linie ${n.linie} (${LINE[n.linie].name})` : "In den nächsten Tagen hält der Bürgerbus hier nicht.";
   } else {
     const d = sel!;
-    if (phase === "wait") title = <>Abfahrt {dayLabel(d.dep, now)}{fmt(d.dep)} Uhr</>;
+    if (phase === "wait") {
+      const day = dayLabel(d.dep, now).trim();
+      title = <>{day ? day[0].toUpperCase() + day.slice(1) + ", " : "Heute, "}<em>{fmt(d.dep)} Uhr</em></>;
+    }
     else if (phase === "approach") {
       const m = Math.ceil((d.dep - now) / MIN);
       title = m <= 1 ? <>Der Bus ist <em>gleich da</em></> : <>Der Bus ist in <em>{m} Min.</em> da</>;
     } else if (phase === "boarding") title = <>Der Bus <em>ist da</em></>;
     else title = <>Gute Fahrt!</>;
-    sub = phase === "wait" ? `Live-Ansicht ab ${fmt(win!.from)} Uhr · Linie ${d.linie} (${L!.name})` : `Linie ${d.linie} (${L!.name}) · ab ${STOPS[stopId!].name} ${fmt(d.dep)} Uhr`;
+    sub = `Linie ${d.linie} · ${L!.name}`;
   }
 
   const visible = env.desktop ? 0 : open ? sizes.full : sizes.peek;
-  const fitPadding = env.desktop ? { top: 90, bottom: 60, left: 480, right: 80 } : { top: 80, bottom: visible + 24, left: 36, right: 36 };
+  const fitPadding = env.desktop ? { top: 110, bottom: 120, left: 480, right: 110 } : { top: 80, bottom: visible + 24, left: 36, right: 36 };
 
+  const quick = (recent.length ? recent : QUICK).filter((id) => id !== stopId);
+  const quickList = quick.length > 0 && (
+    <div className={s.quick} data-nodrag role="group" aria-label={recent.length ? "Zuletzt gewählt" : "Häufig gewählt"}>
+      <span className={s.quickHead}>
+        <IHistory /> {recent.length ? "Zuletzt gewählt" : "Häufig gewählt"}
+      </span>
+      {quick.map((id) => (
+        <button key={id} type="button" onClick={() => pickStop(id)}>
+          <span>{STOPS[id].name}</span>
+          <IChevron />
+        </button>
+      ))}
+    </div>
+  );
   const search = (
-    <div className={s.field}>
-      <label htmlFor="suche">Haltestelle</label>
+    <div className={`${s.field} ${s.searchCard}`}>
+      <label htmlFor="suche">{stopId ? "Andere Haltestelle" : "Wo steigen Sie ein?"}</label>
       <div className={s.searchRow}>
-        <input id="suche" type="search" inputMode="search" autoComplete="off" placeholder={stopId ? STOPS[stopId].name : "z. B. Hauptstraße"} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className={s.searchBox}>
+          <ISearch />
+          <input id="suche" name="haltestelle" type="search" inputMode="search" autoComplete="off" spellCheck={false} placeholder="Haltestelle suchen …" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
         <button type="button" className="btn" onClick={nearMe} disabled={geo === "busy"} aria-label="Haltestelle in meiner Nähe">
-          <IPin /> {geo === "busy" ? "…" : "Nähe"}
+          <IPin /> {geo === "busy" ? "Suche …" : "Nähe"}
         </button>
       </div>
+      {stopId && !query && quickList}
+
       {geo === "fail" && <small className={s.hint}>Standort nicht verfügbar. Bitte Haltestelle eintippen.</small>}
       {results.length > 0 && (
         <ul className={s.results} data-nodrag>
@@ -361,14 +405,15 @@ function App() {
     <div className={s.field}>
       <span>
         Linie {lineStops.l.linie} · {lineStops.l.name} · ca. {lineStops.l.dur} Min.
+        {lineStops.trip && ` · ${bus?.trip.key === lineStops.trip.key ? "laufende Fahrt" : `nächste Fahrt ${dayLabel(lineStops.trip.start, now)}${fmt(lineStops.trip.start)} Uhr`}`}
       </span>
       <ol className={s.stopList} data-nodrag>
-        {lineStops.rows.map(({ id, next }) => (
-          <li key={id}>
+        {(lineStops.trip ? lineStops.trip.st : lineStops.l.stops.map((x) => ({ id: x.id, t: 0 }))).map(({ id, t }, i) => (
+          <li key={`${id}-${i}`} className={t && t < now ? s.past : ""}>
             <button type="button" onClick={() => pickStop(id)}>
               <i aria-hidden="true" style={{ background: lineStops.l.color }} />
               <b>{STOPS[id].name}</b>
-              <em>{next ? `${dayLabel(next.dep, now)}${fmt(next.dep)}` : "–"}</em>
+              <em>{t ? fmt(t) : ""}</em>
             </button>
           </li>
         ))}
@@ -396,14 +441,24 @@ function App() {
     </div>
   );
 
-  const clockLabel = `${new Date(now).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })} · ${fmt(now)} Uhr`;
+  const clockLabel = `${new Date(now).toLocaleDateString("de-DE", { weekday: "short" })} ${fmt(now)} Uhr`;
+  const viewSeg = sel && env.map && (
+    <div className={s.viewSeg} role="group" aria-label="Kartenansicht der Fahrt" data-nodrag data-on={view}>
+      <button type="button" className={view === "route" ? s.on : ""} aria-pressed={view === "route"} onClick={() => setView("route")}>
+        Strecke
+      </button>
+      <button type="button" className={view === "3d" ? s.on : ""} aria-pressed={view === "3d"} onClick={() => setView("3d")}>
+        Mitfahren 3D
+      </button>
+    </div>
+  );
   const peek = (
     <>
-      <div className={s.status}>
+      <div className={`${s.status} ${bus || (sel && inWindow) ? s.statusLive : ""}`}>
         <div className={s.live}>
           <span className={(sel ? inWindow : bus) ? s.dot : s.off} />
           <span className={s.liveText}>
-            {sel ? (inWindow ? "Live nach Fahrplan" : "Live-Ansicht startet automatisch") : bus ? `Bus unterwegs · Linie ${bus.trip.linie}` : "Zurzeit keine Fahrt"}
+            {sel ? (inWindow ? "Live nach Fahrplan" : `Live ab ${fmt(win!.from)} Uhr`) : bus ? `Bus unterwegs · Linie ${bus.trip.linie}` : "Zurzeit keine Fahrt"}
           </span>
           <time className={s.now}>{clockLabel}</time>
         </div>
@@ -412,18 +467,15 @@ function App() {
             {title}
           </h1>
           {(stopId || lineSel) && (
-            <button type="button" className={s.close} onClick={closeStop} aria-label="Zur Übersicht">
-              <span aria-hidden="true">×</span> Übersicht
+            <button type="button" className={s.close} onClick={closeStop} aria-label="Zurück zur Übersicht" title="Zurück zur Übersicht">
+              <span aria-hidden="true">×</span>
             </button>
           )}
         </div>
         <p className={s.sub}>{sub}</p>
-        {nextStopId && (
-          <p className={s.nextStop}>
-            Nächster Halt: <b>{STOPS[nextStopId].name}</b>
-          </p>
-        )}
       </div>
+      {sel && !env.desktop && <RouteStrip trip={sel.trip} mine={sel.idx} here={hereIdx} color={LINE[sel.linie].color} />}
+      {viewSeg}
       {!stopId && !lineSel && search}
     </>
   );
@@ -445,8 +497,9 @@ function App() {
     </div>
   );
 
+  const viewKey = `${stopId ?? ""}|${lineSel ?? ""}|${sel?.key ?? ""}`;
   const more = (
-    <>
+    <div key={viewKey} className={s.stack}>
       {sel && win && (
         <div className={s.win} aria-hidden="true">
           <div className={s.bar}>
@@ -460,42 +513,56 @@ function App() {
         </div>
       )}
       {tripList}
+      {!stopId && !lineSel && !query && quickList && <div className={s.searchCard}>{quickList}</div>}
       {!stopId && linePicker}
       {!stopId && lineList}
-      {stopId && search}
       {stopId && !query && (
         <div className={s.field}>
-          <span>Nächste Abfahrten · {STOPS[stopId].name}</span>
-          {STOPS[stopId].approx && <small className={s.approx}>Genaue Lage dieser Haltestelle wird noch geprüft.</small>}
+          <span>Nächste Abfahrten</span>
           {deps.length === 0 ? (
             <p className={s.sub}>In den nächsten Tagen hält der Bürgerbus hier nicht.</p>
           ) : (
             <ul className={s.deps} data-nodrag>
-              {deps.map((d) => {
+              {deps.map((d, i) => {
                 const from = Math.max(d.trip.start - 2 * MIN, d.dep - VORLAUF);
                 const live = now >= from && now < d.trip.end;
                 const m = Math.round((d.dep - now) / MIN);
+                const last = d.trip.st[d.trip.st.length - 1].id;
                 return (
-                  <li key={d.key}>
+                  <li key={d.key} style={{ ["--i" as string]: Math.min(i, 7) }}>
                     <button type="button" className={sel?.key === d.key ? s.on : ""} onClick={() => pickDep(d)} aria-pressed={sel?.key === d.key}>
                       <time>
                         {dayLabel(d.dep, now) && <small>{dayLabel(d.dep, now)}</small>}
                         {fmt(d.dep)}
                       </time>
-                      <span className={s.lineTag} style={{ ["--lc" as string]: LINE[d.linie].color }}>
-                        {d.linie}
+                      <span className={s.depMain}>
+                        <span className={s.depLine}>
+                          <span className={s.lineTag} style={{ ["--lc" as string]: LINE[d.linie].color }}>
+                            {d.linie}
+                          </span>
+                          <span className={s.dest}>{LINE[d.linie].name}</span>
+                        </span>
+                        <small>
+                          weiter nach {STOPS[d.next].name}
+                          {last === "hauptstr" && d.next !== "hauptstr" ? " · zurück zur Hauptstraße" : ""}
+                        </small>
                       </span>
-                      <span className={s.dest}>→ {STOPS[d.next].name}</span>
-                      <span className={live ? s.liveTag : s.inTag}>{live ? (now >= d.dep ? "unterwegs" : "live") : m > 0 && m < 60 ? `${m} Min.` : ""}</span>
+                      <span className={live ? s.liveTag : s.inTag}>{live ? (now >= d.dep ? "unterwegs" : "Live") : m > 0 && m < 60 ? `in ${m} Min.` : ""}</span>
+                      <IChevron className={s.chev} />
                     </button>
                   </li>
                 );
               })}
             </ul>
           )}
+          {STOPS[stopId].approx && <small className={s.hint}>Hinweis: Die Lage dieser Haltestelle auf der Karte ist ungefähr eingezeichnet.</small>}
         </div>
       )}
+      {stopId && search}
       {!stopId && !sel && hours}
+      <button type="button" className={`btn ${s.themeRow}`} onClick={toggleTheme}>
+        {dark ? <ISun /> : <IMoon />} {dark ? "Helle Ansicht" : "Dunkle Ansicht"}
+      </button>
       <details className={s.why}>
         <summary>So funktioniert die Live-Karte</summary>
         <div>
@@ -509,9 +576,9 @@ function App() {
       </details>
       <p className={s.legal}>
         {SOURCE}. Der Bürgerbus fährt nicht an Wochenenden und gesetzlichen Feiertagen. Die Position wird derzeit aus dem Fahrplan berechnet; Verspätungen sind noch nicht
-        sichtbar. Datenschutz: Von Fahrgästen werden keine Daten erhoben, Ihr Standort („Nähe“) bleibt in Ihrem Browser. Karte: Google Maps (es gelten die Datenschutzhinweise von Google).
+        sichtbar. Datenschutz: Von Fahrgästen werden keine Daten erhoben, Ihr Standort („Nähe“) und die zuletzt gewählten Haltestellen bleiben in Ihrem Browser. Karte: Google Maps (es gelten die Datenschutzhinweise von Google).
       </p>
-    </>
+    </div>
   );
 
   return (
@@ -527,7 +594,7 @@ function App() {
           onStop={pickStop}
           fitKey={follow3d ? undefined : `${stopId}-${lineSel}-${sel?.key}-${env.desktop ? "d" : open ? "o" : "c"}-${sizes.peek}-${view}`}
           fitPadding={fitPadding}
-          follow={follow3d ? { tilt: 60, zoom: 18 } : null}
+          follow={follow3d ? { tilt: 60, zoom: 18, dx: env.desktop ? 215 : 0, dy: env.desktop ? 0 : Math.round(visible / 2) } : null}
           className={s.map}
         />
       ) : (
@@ -543,16 +610,6 @@ function App() {
             {dark ? <ISun /> : <IMoon />}
           </button>
         </div>
-        {sel && env.map && (
-          <div className={s.viewSeg} role="group" aria-label="Ansicht Strecke oder Mitfahren">
-            <button type="button" className={view === "route" ? s.on : ""} aria-pressed={view === "route"} onClick={() => setView("route")}>
-              Strecke
-            </button>
-            <button type="button" className={view === "3d" ? s.on : ""} aria-pressed={view === "3d"} onClick={() => setView("3d")}>
-              Mitfahren 3D
-            </button>
-          </div>
-        )}
       </header>
 
       {busCard && !sel && bus && (

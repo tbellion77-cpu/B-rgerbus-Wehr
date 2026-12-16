@@ -332,6 +332,31 @@
 }
 .glabel {
   transform: translate(calc(50% + 26px), 50%);
+  max-width: 52vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Handy: Kartenart als ein Knopf rechts oben neben dem Logo (zeigt die jeweils andere Ansicht) */
+@media (max-width: 899px) {
+  .controls {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: 10px;
+  }
+  .seg {
+    padding: 3px;
+    background: rgba(var(--bgc), 0.92);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: var(--shadow);
+  }
+  .seg .on {
+    display: none;
+  }
+  .seg button {
+    min-height: 40px;
+    padding: 0 14px;
+    color: var(--bone);
+  }
 }
 .nokey {
   position: absolute;
@@ -347,5 +372,35 @@
 @media (min-width: 900px) {
   .nokey {
     padding-left: 480px;
+  }
+}
+
+/* Kartenart-Umschalter: helles Glas, Auswahl in Wehr-Rot */
+.seg {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+}
+:global(:root[data-theme="dark"]) .seg {
+  background: rgba(20, 21, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.seg .on {
+  background: linear-gradient(150deg, #d42a30, #b51b21);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(181, 27, 33, 0.3);
+}
+@media (max-width: 899px) {
+  .seg {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :global(:root[data-theme="dark"]) .seg {
+    background: rgba(20, 21, 24, 0.94);
   }
 }

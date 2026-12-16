@@ -60,7 +60,8 @@ interface Props {
   fitKey?: string;
   fitPadding?: Pad;
   /** Mitfahr-Kamera: folgt dem Bus geneigt und in Fahrtrichtung */
-  follow?: { tilt: number; zoom: number } | null;
+  /** dx: Bus um so viele Pixel rechts der Kartenmitte zeigen (Platz für das Seitenpanel) */
+  follow?: { tilt: number; zoom: number; dx?: number; dy?: number } | null;
   className?: string;
 }
 
@@ -187,7 +188,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
           tiltInteractionEnabled: true,
           headingInteractionEnabled: true,
           disableDefaultUI: true,
-          zoomControl: true,
+          zoomControl: window.innerWidth >= 900, // Handy: Zwei-Finger-Zoom, Knöpfe lägen unter dem Info-Fenster
           gestureHandling: "greedy",
           clickableIcons: false,
         });
@@ -296,7 +297,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
     // Gezoomt wird um die Mitte der Strecke, damit sie im freien Kartenbereich bleibt.
     const once = m.addListener("idle", () => {
       once.remove();
-      const dz = 0.55, k = 1 / 2 ** dz;
+      const dz = W < 900 ? 0.8 : 0.4, k = 1 / 2 ** dz;
       const c = m.getCenter(), p = b.getCenter();
       const center = { lat: p.lat() + (c.lat() - p.lat()) * k, lng: p.lng() + (c.lng() - p.lng()) * k };
       m.moveCamera({ center, tilt: OVERVIEW_TILT, zoom: (m.getZoom() ?? 14) + dz });
@@ -354,7 +355,16 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
           const cur = m.getHeading?.() ?? 0;
           const diff = ((((v.course - cur) % 360) + 540) % 360) - 180;
           const heading = v.moving ? cur + Math.max(-25, Math.min(25, diff * 0.6)) : cur;
-          m.moveCamera({ center: { lat: v.lat, lng: v.lon }, zoom: cam.zoom, tilt: cam.tilt, heading });
+          // Kamera so versetzen, dass der Bus im freien Kartenbereich neben dem Panel steht
+          const dx = cam.dx ?? 0;
+          const mpp = (156543.03 * Math.cos((v.lat * Math.PI) / 180)) / 2 ** cam.zoom; // Meter je Pixel
+          const h = ((heading + 90) * Math.PI) / 180; // Bildschirm-rechts in Weltrichtung
+          // dy: Bus so viele Pixel über der Mitte zeigen (Platz für das Info-Fenster); Neigung streckt die Tiefe
+          const back = ((cam.dy ?? 0) * mpp) / Math.cos((cam.tilt * Math.PI) / 180) * 0.75;
+          const f = (heading * Math.PI) / 180; // Blickrichtung
+          const dN = (-dx * mpp * Math.cos(h) - back * Math.cos(f)) / 111320;
+          const dE = (-dx * mpp * Math.sin(h) - back * Math.sin(f)) / (111320 * Math.cos((v.lat * Math.PI) / 180));
+          m.moveCamera({ center: { lat: v.lat + dN, lng: v.lon + dE }, zoom: cam.zoom, tilt: cam.tilt, heading });
         }
       }
       raf = requestAnimationFrame(loop);

@@ -887,9 +887,9 @@
   gap: 10px;
   padding: 14px;
   border-radius: 18px;
-  background: rgba(20, 21, 19, 0.96);
+  background: var(--ink-2);
   border: 1px solid rgba(var(--fg), 0.12);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow);
   color: var(--bone);
 }
 .desk .vcard {
@@ -1079,4 +1079,693 @@
 .theme svg {
   width: 20px;
   height: 20px;
+}
+
+/* ---------- Handy: Kopfleiste, Info-Fenster, Fahrtverlauf ---------- */
+.live {
+  min-width: 0;
+}
+.liveText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.now {
+  flex: none;
+}
+.headRow h1 {
+  flex: 1;
+  min-width: 0;
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin-top: 6px;
+  padding: 0;
+  border-radius: 50%;
+}
+.close span {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1;
+}
+/* Strecke / Mitfahren 3D im Info-Fenster */
+.peek .viewSeg,
+.panel .viewSeg {
+  align-self: stretch;
+  background: var(--ink-3);
+  border-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.peek .viewSeg button,
+.panel .viewSeg button {
+  flex: 1;
+  min-height: 44px;
+}
+/* eingeklappt: nichts aus dem unteren Teil scheint durch */
+.more {
+  transition: opacity 0.25s ease;
+}
+.sheet:not(.dragging) .more[aria-hidden="true"] {
+  opacity: 0;
+}
+@media (max-width: 899px) {
+  .top {
+    left: 10px;
+    top: calc(10px + var(--safe-t));
+  }
+  .brand {
+    padding: 6px 8px 6px 6px;
+    border-radius: 14px;
+  }
+  .wordmark {
+    gap: 9px;
+  }
+  .wordmark > svg {
+    width: 34px;
+    height: 34px;
+  }
+  .wordmark b {
+    font-size: 17px;
+  }
+  .wordmark small {
+    font-size: 12px;
+  }
+  .theme {
+    width: 36px;
+    height: 36px;
+    margin-left: 4px;
+  }
+  .status h1 {
+    margin-top: 4px;
+    font-size: 25px;
+    line-height: 1.18;
+  }
+  .sub {
+    font-size: 16px;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .live {
+    font-size: 14px;
+  }
+  .peek {
+    gap: 12px;
+  }
+}
+.themeRow {
+  display: none;
+}
+/* schmale Handys / große Schrift: Kopfleiste nur Logo, Umschalter Hell/Dunkel unten im Info-Fenster */
+@media (max-width: 899px) {
+  .top {
+    max-width: calc(100% - 120px);
+  }
+  .brand .theme {
+    display: none;
+  }
+  .brand {
+    padding-right: 14px;
+  }
+  .themeRow {
+    display: inline-flex;
+    align-self: flex-start;
+    min-height: 44px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 360px) {
+  .wordmark small {
+    display: none;
+  }
+}
+
+/* ---------- Desktop-Panel: nichts schrumpft, langer Inhalt scrollt im Panel ---------- */
+.panel > * {
+  flex-shrink: 0;
+}
+.panel {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.stopList .past b,
+.stopList .past em {
+  opacity: 0.5;
+}
+.status h1 {
+  text-wrap: balance;
+}
+/* Desktop: Überschrift bleibt beim Scrollen im Panel stehen */
+.panel .status {
+  position: sticky;
+  top: -18px;
+  z-index: 2;
+  margin: -18px -18px 0;
+  padding: 18px 18px 10px;
+  background: var(--ink-2);
+  border-bottom: 1px solid transparent;
+}
+
+/* =========================================================
+   Bedienung im Stil einer Verkehrs-App: Suchkarte, Schnellwahl,
+   Abfahrtstafel, ruhige Übergänge
+   ========================================================= */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: enter 280ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Suchkarte */
+.searchCard {
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--ink-2);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 6px 20px rgba(var(--fg), 0.06);
+}
+.page:not(.desk) .peek .searchCard {
+  margin: 0 -2px;
+}
+.searchCard > label {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--bone);
+}
+.searchBox {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+.searchBox svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  color: var(--mute);
+  pointer-events: none;
+}
+.searchRow .searchBox input {
+  width: 100%;
+  height: 52px;
+  padding-left: 44px;
+  font-size: 17px;
+  background: var(--ink-3);
+  color-scheme: light;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+:root[data-theme="dark"] .searchRow .searchBox input {
+  color-scheme: dark;
+}
+.searchRow .searchBox input:focus {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 4px rgba(var(--signal-rgb), 0.15);
+}
+.searchRow :global(.btn) {
+  min-height: 52px;
+  font-size: 15px;
+  border-radius: 14px;
+}
+.results button {
+  background: var(--ink-2);
+  font-size: 16px;
+  min-height: 48px;
+}
+.results button:hover,
+.results button:focus-visible {
+  background: rgba(var(--signal-rgb), 0.07);
+}
+
+/* Schnellwahl */
+.quick {
+  display: flex;
+  flex-direction: column;
+}
+.quickHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 2px;
+  font-size: 14px;
+  color: var(--mute);
+}
+.quickHead svg {
+  width: 16px;
+  height: 16px;
+}
+.quick button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--bone);
+  font: 500 16px var(--font-sans), system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.quick button span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick button svg {
+  width: 18px;
+  height: 18px;
+  color: var(--signal-text);
+}
+
+/* Abfahrtstafel */
+.deps {
+  gap: 8px;
+}
+.deps li {
+  animation: enter 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.deps button {
+  gap: 12px;
+  min-height: 68px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 16px;
+  background: var(--ink-2);
+  box-shadow: 0 2px 8px rgba(var(--fg), 0.05);
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.deps button.on {
+  box-shadow: 0 0 0 3px rgba(var(--signal-rgb), 0.16);
+}
+.deps time {
+  width: 58px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.deps time small {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+}
+.depMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.depLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.depMain small {
+  font-size: 14px;
+  color: var(--mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liveTag,
+.inTag {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.liveTag {
+  background: rgba(19, 138, 75, 0.12);
+}
+.inTag:empty {
+  display: none;
+}
+.inTag {
+  background: rgba(var(--fg), 0.05);
+}
+.chev {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--mute);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .deps button:hover {
+    border-color: rgba(var(--signal-rgb), 0.45);
+  }
+  .deps button:hover .chev {
+    transform: translateX(3px);
+    color: var(--signal-text);
+  }
+  .quick button:hover {
+    background: rgba(var(--fg), 0.03);
+  }
+}
+
+/* Linienkarten */
+.lineChips button {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  box-shadow: 0 2px 8px rgba(var(--fg), 0.05);
+}
+
+/* Fühlbare Rückmeldung beim Drücken */
+.deps button:active,
+.quick button:active,
+.lineChips button:active,
+.viewSeg button:active,
+.close:active,
+.stopList button:active {
+  transform: scale(0.97);
+}
+.viewSeg button {
+  transition: background-color 200ms ease, color 200ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* helle Farben, die zuvor nur im dunklen Design passten */
+.stopList i {
+  background: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack,
+  .deps li {
+    animation-name: fade;
+  }
+  .deps li {
+    animation-delay: 0ms;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* =========================================================
+   Lebendige Farbgebung in den Stadtfarben (Wehr-Rot, Dunkelblau)
+   ========================================================= */
+
+/* Status als roter Kopfbereich (wie die Kopfzeile einer Verkehrs-App) */
+.status {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 16px 18px;
+  border-radius: 20px;
+  color: #fff;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 55%),
+    linear-gradient(150deg, #d42a30 0%, #b51b21 55%, #8f1318 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 28px rgba(181, 27, 33, 0.28);
+}
+/* dezenter Schimmer, der langsam über die Karte zieht */
+.status::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  animation: sheen 7s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes sheen {
+  0%,
+  60% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(360%);
+  }
+}
+.status > * {
+  position: relative;
+  z-index: 1;
+}
+.status .live,
+.status .now {
+  color: rgba(255, 255, 255, 0.92);
+}
+.status h1 {
+  color: #fff;
+}
+.status h1 em {
+  color: #ffe2b3;
+}
+.status .sub {
+  color: rgba(255, 255, 255, 0.86);
+}
+.status .off {
+  background: rgba(255, 255, 255, 0.6);
+}
+.status .dot {
+  background: #7dffb0;
+  box-shadow: 0 0 0 0 rgba(125, 255, 176, 0.6);
+}
+/* Bus unterwegs bzw. Live-Fahrt: Kopfbereich wechselt auf Dunkelblau mit grünem Puls */
+.statusLive {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(125, 255, 176, 0.16), transparent 55%),
+    linear-gradient(150deg, #0b4f78 0%, #013859 60%, #00263d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 28px rgba(1, 56, 89, 0.3);
+}
+.status .close {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  .status .close:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+}
+/* Desktop: Kopfbereich bleibt beim Scrollen stehen */
+.panel .status {
+  top: 0;
+  margin: 0;
+  padding: 16px 16px 18px;
+  border-bottom: 0;
+}
+.panel {
+  padding-top: 14px;
+}
+
+/* Hauptaktion „Nähe“ in Dunkelblau, rote Akzente bleiben Auswahl & Live */
+.searchRow :global(.btn) {
+  background: #013859;
+  border-color: #013859;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(1, 56, 89, 0.25);
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.searchRow :global(.btn):hover {
+  background: #0b4f78;
+  border-color: #0b4f78;
+}
+.searchRow :global(.btn) svg {
+  color: #ffe2b3;
+}
+.searchCard > label {
+  font-weight: 600;
+}
+
+/* Strecke / Mitfahren 3D: gleitender Schieber */
+.viewSeg {
+  position: relative;
+  isolation: isolate;
+}
+.viewSeg::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 5px);
+  border-radius: 10px;
+  background: linear-gradient(150deg, #d42a30, #b51b21);
+  box-shadow: 0 4px 12px rgba(181, 27, 33, 0.3);
+  transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.viewSeg[data-on="3d"]::before {
+  transform: translateX(calc(100% + 2px));
+}
+.viewSeg button,
+.viewSeg .on {
+  background: transparent;
+}
+.viewSeg .on {
+  color: #fff;
+}
+
+/* Linienkarten in der jeweiligen Linienfarbe */
+.lineChips button {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(var(--fg), 0.1);
+  background: var(--ink-2);
+}
+.lineChips button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--lc);
+}
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .lineChips button {
+    background: color-mix(in srgb, var(--lc) 7%, var(--ink-2));
+    border-color: color-mix(in srgb, var(--lc) 28%, transparent);
+  }
+}
+.lineChips .on {
+  background: var(--lc);
+  border-color: var(--lc);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+.lineChips .on::before {
+  background: rgba(255, 255, 255, 0.5);
+}
+.lineChips .lnMeta .dot {
+  background: var(--ok);
+}
+
+/* Abfahrtstafel: Zeit in Dunkelblau, Live mit Puls */
+.deps time {
+  color: var(--navy);
+}
+.deps button.on time {
+  color: var(--signal-text);
+}
+.liveTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  background: var(--ok);
+}
+.liveTag::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  animation: pulse 1.8s ease-out infinite;
+}
+.quickHead svg {
+  color: var(--signal-text);
+}
+
+/* Betriebszeiten in Dunkelblau */
+.hours > div {
+  background: rgba(1, 56, 89, 0.05);
+}
+:root[data-theme="dark"] .hours > div {
+  background: rgba(143, 195, 230, 0.06);
+}
+
+/* Logo-Leiste über der Karte: helles Glas */
+.brand {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+}
+:root[data-theme="dark"] .brand {
+  background: rgba(20, 21, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status::after,
+  .liveTag::before {
+    animation: none;
+  }
+  .viewSeg::before {
+    transition: none;
+  }
+}
+/* Desktop: Kopfbereich schließt bündig an den Panelrand an, nichts scheint darüber durch */
+.panel .status {
+  top: -14px;
+  box-shadow:
+    0 -14px 0 0 var(--ink-2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 28px rgba(181, 27, 33, 0.28);
+}
+.panel .statusLive {
+  box-shadow:
+    0 -14px 0 0 var(--ink-2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 28px rgba(1, 56, 89, 0.3);
+}
+
+/* ---------- Feinschliff: lange Namen, große Systemschrift, Glas auf dem Handy ---------- */
+.status h1 {
+  overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+.longTitle {
+  display: block;
+  font-size: 0.82em;
+  line-height: 1.2;
+}
+.headRow .close {
+  margin-top: 2px;
+}
+.live {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.liveText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (max-width: 899px) {
+  .brand,
+  :root[data-theme="dark"] .brand {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .brand {
+    background: rgba(255, 255, 255, 0.95);
+  }
+  :root[data-theme="dark"] .brand {
+    background: rgba(20, 21, 24, 0.94);
+  }
 }
