@@ -19,3 +19,7 @@ export const IMoon = I(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5
 export const ISearch = I(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>);
 export const IChevron = I(<path d="m9 5 7 7-7 7" />);
 export const IHistory = I(<><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5" /><path d="M3.5 4v4.5H8M12 8v4l3 2" /></>);
+export const ITafel = I(<><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M8 9h3M8 13h3M8 17h3M14 9h2.5M14 13h2.5M14 17h2.5" /></>);
+export const IMap = I(<path d="m9 4-5.5 2.2v13.6L9 17.6l6 2.4 5.5-2.2V4.2L15 6.4 9 4Zm0 0v13.6M15 6.4V20" />);
+export const ILinien = I(<><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="12" r="2" /><path d="M6 7v10M8 5h5a5 5 0 0 1 5 5" /></>);
+export const IInfo = I(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5h.01" /></>);

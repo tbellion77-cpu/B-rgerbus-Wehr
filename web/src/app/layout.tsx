@@ -6,8 +6,8 @@ import "./globals.css";
 const sans = Jost({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "BürgerBus Wehr – Wo ist der Bus?",
-  description: "Live-Karte und Abfahrten des ehrenamtlichen Bürgerbusses der Stadt Wehr (Baden).",
+  title: "BürgerBus Wehr: Fahrplan und Live-Karte",
+  description: "Abfahrten und Live-Karte des ehrenamtlichen Bürgerbusses der Stadt Wehr (Baden).",
   formatDetection: { telephone: false },
 };
 

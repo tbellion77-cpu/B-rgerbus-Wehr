@@ -404,3 +404,22 @@
     background: rgba(20, 21, 24, 0.94);
   }
 }
+
+/* MapLibre: Marker positioniert die Karte selbst (transform), daher keine Verschiebung per CSS */
+.map .hsign,
+.map .lbadge,
+.map .glabel {
+  transform: none;
+}
+.map :global(.maplibregl-ctrl-attrib) {
+  font-size: 11px;
+}
+.map :global(.maplibregl-ctrl-bottom-right) {
+  margin-bottom: 4px;
+}
+
+/* 3D-Welt ist vorn: flache Karte samt Schildern und Knöpfen ausblenden */
+.ruht :global(.maplibregl-map),
+.ruht :global(.maplibregl-map) * {
+  visibility: hidden !important;
+}

@@ -3,6 +3,8 @@ node_modules/
 out/
 next-env.d.ts
 src/data/network.json
+src/data/region3d.json
+public/region3d/
 *.tsbuildinfo
 .env*
 .vercel
