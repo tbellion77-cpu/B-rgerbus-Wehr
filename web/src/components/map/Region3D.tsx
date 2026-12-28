@@ -53,6 +53,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
   const busEl = useRef<HTMLButtonElement>(null);
   const region = useRef<Region | null>(null);
   const schilder = useRef<Schild[]>([]);
+  const belegt = useRef<[number, number, number, number][]>([]); // Bus und Schilder: dort keine Straßennamen
   const [bereit, setBereit] = useState(false);
   const [sichtbar, setSichtbar] = useState(false); // erstes fertiges Bild ist da
   const [laden, setLaden] = useState(0.03);
@@ -107,7 +108,10 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
   }, [schoen, bereit]);
 
   useEffect(() => {
-    if (bereit) region.current?.routen(SHAPES.map((x) => x.coords)); // Straßen mit Busverkehr heller zeichnen
+    const r = region.current;
+    if (!bereit || !r || !ebene.current) return;
+    r.routen(SHAPES.map((x) => x.coords)); // Straßen mit Busverkehr heller zeichnen
+    r.strassennamen(ebene.current, { klasse: s.strasse, meide: () => belegt.current }).catch(() => {});
   }, [bereit]);
 
   useEffect(() => {
@@ -170,12 +174,16 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
       const c = canvas.current;
       if (!c) return;
       const W = c.clientWidth, H = c.clientHeight;
+      const voll: [number, number, number, number][] = [];
       const lege = (el: HTMLElement, x: number, y: number, z: number, zu: boolean) => {
         r.projiziere(x, y, z, v);
         const da = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && !zu;
         el.style.visibility = da ? "visible" : "hidden";
         if (!da) return;
-        el.style.transform = `translate(${((v.x + 1) / 2) * W}px,${((1 - v.y) / 2) * H}px)`;
+        const px = ((v.x + 1) / 2) * W, py = ((1 - v.y) / 2) * H;
+        el.style.transform = `translate(${px}px,${py}px)`;
+        const br = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
+        voll.push(el.classList.contains(s.neben) ? [px + (el.classList.contains(s.links) ? -1 : 1) * (26 + br / 2), py, br / 2 + 4, 20] : el === busEl.current ? [px, py - 26, 46, 52] : [px, py, 18, 18]);
         el.classList.toggle(s.links, ((1 - v.x) / 2) * W < 300 && v.x > 0); // am rechten Rand nach links klappen
       };
       const b = ref.current.getBus()[0];
@@ -197,6 +205,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
         if ((bild + i) % 15 === 0) a.zu = verdeckt(a);
         lege(a.el, a.x, a.y, a.z, a.zu);
       });
+      belegt.current = voll;
       ebene.current?.classList.toggle(m.far, r.steuer.i.d > 2200);
       if (performance.now() - zuletzt > 1000 && r.echt) {
         zuletzt = performance.now();

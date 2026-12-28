@@ -22,6 +22,8 @@ export interface Region {
   fasse(punkte: [number, number][], o?: { neigung?: number; richtung?: number; max?: number }): void;
   /** Strecken als helle Fahrbahn hervorheben */
   routen(l: [number, number][][]): void;
+  /** Straßennamen über der Karte; meide: belegte Stellen [x, y, halbe Breite, halbe Höhe] */
+  strassennamen(ebene: HTMLElement, o: { klasse: string; meide?: () => [number, number, number, number][] }): Promise<void>;
   flieg(o: { lat?: number; lon?: number; abstand?: number; neigung?: number; richtung?: number }): void;
   fahrzeuge(l: RegionFahrzeug[]): void;
   lokal(lat: number, lon: number): [number, number];
