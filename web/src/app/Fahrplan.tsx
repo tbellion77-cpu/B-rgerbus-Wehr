@@ -2,7 +2,7 @@
 
 // Startseite: Wann fährt der nächste Bus, wo steigen Sie ein, was fährt als Nächstes. Dazu die Seite einer Haltestelle.
 import { useMemo, useState } from "react";
-import { IChevron, IPin, ISearch } from "@/components/Icons";
+import { IChevron, IPin, IPlay, ISearch } from "@/components/Icons";
 import { LINE, STOPS, STOP_LIST, nextDepartures, nextRoundStart, type BusPos, type Departure } from "@/lib/fahrplan";
 import { fmt, inMin, norm, tag, umbruch } from "@/lib/text";
 import DreiHalte from "./DreiHalte";
@@ -14,7 +14,7 @@ const QUICK = ["ekz", "novartis", "kirche"];
 const START = "hauptstr";
 
 /** knapp: über der Karte nur eine Zeile statt der drei Halte */
-export function Lage({ bus, now, onFolgen, knapp }: { bus: BusPos | null; now: number; onFolgen: () => void; knapp?: boolean }) {
+export function Lage({ bus, now, onFolgen, onBeispiel, knapp }: { bus: BusPos | null; now: number; onFolgen: () => void; onBeispiel: () => void; knapp?: boolean }) {
   const nx = bus?.trip.st.find((x) => x.t > now);
   const nr = bus ? null : nextRoundStart(now);
   if (bus)
@@ -51,11 +51,16 @@ export function Lage({ bus, now, onFolgen, knapp }: { bus: BusPos | null; now: n
           <b>Derzeit kein Betrieb</b>
         </p>
       )}
+      {nr && (
+        <button type="button" className={s.haupt} onClick={onBeispiel}>
+          <IPlay /> Beispielfahrt ansehen
+        </button>
+      )}
     </section>
   );
 }
 
-export function Start({ bus, now, recent, onHalt, onAbfahrt, onFolgen }: { bus: BusPos | null; now: number; recent: string[]; onHalt: (id: string) => void; onAbfahrt: (halt: string, d: Departure) => void; onFolgen: () => void }) {
+export function Start({ bus, now, recent, onHalt, onAbfahrt, onFolgen, onBeispiel }: { bus: BusPos | null; now: number; recent: string[]; onHalt: (id: string) => void; onAbfahrt: (halt: string, d: Departure) => void; onFolgen: () => void; onBeispiel: () => void }) {
   const [query, setQuery] = useState("");
   const [geo, setGeo] = useState<"idle" | "busy" | "fail">("idle");
   const treffer = useMemo(() => {
@@ -84,7 +89,7 @@ export function Start({ bus, now, recent, onHalt, onAbfahrt, onFolgen }: { bus: 
 
   return (
     <>
-      <Lage bus={bus} now={now} onFolgen={onFolgen} />
+      <Lage bus={bus} now={now} onFolgen={onFolgen} onBeispiel={onBeispiel} />
       <section className={s.block}>
         <h2>
           <label htmlFor="suche">Wo steigen Sie ein?</label>
@@ -140,6 +145,44 @@ export function Start({ bus, now, recent, onHalt, onAbfahrt, onFolgen }: { bus: 
           <Tafel deps={tafel} now={now} onWahl={(d) => onAbfahrt(START, d)} />
         </section>
       )}
+    </>
+  );
+}
+
+/** Auf der Karte angetippte Haltestelle: Name und nächste Abfahrt, mehr auf Wunsch */
+export function HaltKarte({ id, now, onZu, onAbfahrt, onAlle }: { id: string; now: number; onZu: () => void; onAbfahrt: (halt: string, d: Departure) => void; onAlle: () => void }) {
+  const d = nextDepartures(id, now, 1)[0];
+  return (
+    <>
+      <div className={s.fahrtKopf}>
+        <div>
+          <h1>{umbruch(STOPS[id].name)}</h1>
+          {d ? (
+            <p className={s.naechsteAb}>
+              <b>
+                {tag(d.dep, now)}, {fmt(d.dep)} Uhr
+              </b>{" "}
+              {inMin(d.dep, now)}
+            </p>
+          ) : (
+            <p>In den nächsten Tagen kein Halt.</p>
+          )}
+        </div>
+        {d && <LinienNr linie={d.linie} />}
+        <button type="button" className={s.zu} onClick={onZu} aria-label="Haltestelle schließen">
+          ×
+        </button>
+      </div>
+      <div className={s.paar}>
+        {d && (
+          <button type="button" className={s.haupt} onClick={() => onAbfahrt(id, d)}>
+            {now >= d.trip.start ? "Bus verfolgen" : "Fahrt ansehen"}
+          </button>
+        )}
+        <button type="button" className={s.neben} onClick={onAlle}>
+          Alle Abfahrten
+        </button>
+      </div>
     </>
   );
 }

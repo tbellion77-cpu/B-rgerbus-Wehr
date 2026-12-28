@@ -9,6 +9,7 @@ import type { Map as MLMap, StyleSpecification, LayerSpecification } from "mapli
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createBusLayer } from "./BusLayer3d";
 import Region3D from "./Region3D";
+import { naechstes } from "./tippen";
 import region3d from "@/data/region3d.json";
 import s from "./BusMap.module.css";
 
@@ -55,6 +56,9 @@ interface Props {
   getBus: () => MapBus[];
   onSelect?: (id: string) => void;
   onStop?: (id: string) => void;
+  onLine?: (linie: string) => void;
+  /** gewählte Haltestelle: Karte fliegt dorthin */
+  fokus?: { lon: number; lat: number } | null;
   lines: MapLine[];
   points?: MapPoint[];
   stops?: MapStop[];
@@ -120,7 +124,7 @@ function hullOf(src: [number, number][]) {
 }
 const RINGS = 10;
 
-export default function BusMap({ getBus, onSelect, onStop, lines, points = [], stops = [], badges = [], fitKey, fitPadding, follow = null, aktiv = true, start3d = false, onBase, className }: Props) {
+export default function BusMap({ getBus, onSelect, onStop, onLine, fokus = null, lines, points = [], stops = [], badges = [], fitKey, fitPadding, follow = null, aktiv = true, start3d = false, onBase, className }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -130,11 +134,16 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
   // 3D-Welt: erst laden, wenn gewählt; danach nur anhalten, damit der Wechsel sofort geht
   const [drei, setDrei] = useState(start3d && region3d.da);
   const [dreiDa, setDreiDa] = useState(drei);
+  const [flachDa, setFlachDa] = useState(!drei); // flache Karte erst laden, wenn sie gebraucht wird
+  const getippt = useRef(false);
+  const baseRef = useRef(base);
+  baseRef.current = base;
   const dreiRef = useRef(drei);
   dreiRef.current = drei || !aktiv;
   const wechsel3d = (an: boolean) => {
     setDrei(an);
     if (an) setDreiDa(true);
+    else setFlachDa(true);
     onBase?.(an);
   };
   const markers = useRef<{ stops: maplibregl.Marker[]; points: maplibregl.Marker[]; badges: maplibregl.Marker[] }>({ stops: [], points: [], badges: [] });
@@ -146,28 +155,36 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
   onSelectRef.current = onSelect;
   const onStopRef = useRef(onStop);
   onStopRef.current = onStop;
+  const tippRef = useRef({ stops, badges, onLine });
+  tippRef.current = { stops, badges, onLine };
   const followRef = useRef(follow);
   followRef.current = follow;
   const desktop = useRef(false);
 
   // Karte anlegen
   useEffect(() => {
-    if (!el.current) return;
+    if (!el.current || !flachDa) return;
     desktop.current = window.innerWidth >= 900;
     // Worker als statische Datei (public/maplibre): der gebündelte Worker lädt im Next-Export nicht
     if (!maplibregl.getWorkerUrl().includes("/maplibre/")) maplibregl.setWorkerUrl(`${window.location.origin}/maplibre/maplibre-gl-worker.mjs`);
-    const m = new maplibregl.Map({
-      container: el.current,
-      style: styleFor(START_BASE),
-      center: [7.905, 47.615],
-      zoom: 13,
-      pitch: OVERVIEW_TILT,
-      maxPitch: 70,
-      attributionControl: { compact: true },
-      dragRotate: true,
-      pitchWithRotate: true,
-      fadeDuration: 150,
-    });
+    let m: MLMap;
+    try {
+      m = new maplibregl.Map({
+        container: el.current,
+        style: styleFor(baseRef.current),
+        center: [7.905, 47.615],
+        zoom: 13,
+        pitch: OVERVIEW_TILT,
+        maxPitch: 70,
+        attributionControl: { compact: true },
+        dragRotate: true,
+        pitchWithRotate: true,
+        fadeDuration: 150,
+      });
+    } catch {
+      setErr("Die Karte läuft in diesem Browser nicht. Fahrplan und Abfahrten funktionieren trotzdem.");
+      return;
+    }
     map.current = m;
     if (desktop.current) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     // weit herausgezoomt: Haltestellen als kleine Punkte statt H-Schilder
@@ -183,6 +200,17 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
       }
       setStyleRev((r) => r + 1);
     });
+    // Antippen: Liniennummer oder nächstgelegene Haltestelle im Umkreis des Fingers
+    const treffer = (x: number, y: number) => {
+      const { stops: h, badges: b } = tippRef.current;
+      const ort = (q: { lon: number; lat: number }) => m.project([q.lon, q.lat]);
+      return naechstes(x, y, [
+        ...b.map((q) => ({ x: ort(q).x, y: ort(q).y, r: 22, tu: () => tippRef.current.onLine?.(q.text) })),
+        ...h.map((q) => ({ x: ort(q).x, y: ort(q).y, r: 32, tu: () => onStopRef.current?.(q.id) })),
+      ]);
+    };
+    m.on("click", (e) => treffer(e.point.x, e.point.y)?.tu());
+    m.on("mousemove", (e) => (m.getCanvas().style.cursor = treffer(e.point.x, e.point.y) ? "pointer" : ""));
     m.once("load", () => setReady(true));
     m.on("error", (e: unknown) => {
       const msg = String((e as { error?: Error }).error?.message ?? "");
@@ -193,7 +221,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
       m.remove();
       map.current = null;
     };
-  }, []);
+  }, [flachDa]);
 
   const switchBase = (b: Base) => {
     wechsel3d(false);
@@ -284,10 +312,6 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
       d.className = `${s.hsign} ${st.mine ? s.mine : ""}`;
       d.textContent = "H";
       d.style.zIndex = st.mine ? "3" : "1";
-      d.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        onStopRef.current?.(st.id);
-      });
       return new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat([st.lon, st.lat]).addTo(m);
     });
   }, [stops, ready]);
@@ -310,6 +334,11 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
   useEffect(() => {
     const m = map.current;
     if (!ready || !m || !fitKey || followRef.current || drei) return;
+    if (fokus) {
+      const p = fitPadding ?? { top: 60, bottom: 60, left: 60, right: 60 };
+      m.easeTo({ center: [fokus.lon, fokus.lat], zoom: 16, pitch: OVERVIEW_TILT, bearing: 0, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration: 1100 });
+      return;
+    }
     const all = [...linesRef.current.flatMap((l) => l.coords), ...points.map((p) => [p.lon, p.lat] as [number, number])];
     if (!all.length) return;
     const b = new maplibregl.LngLatBounds(all[0], all[0]);
@@ -396,7 +425,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
   }, [getBus, ready]);
 
   return (
-    <div className={`${s.wrap} ${className ?? ""}`}>
+    <div className={`${s.wrap} ${className ?? ""}`} {...(aktiv ? {} : { inert: true })}>
       <div className={drei ? s.ruht : undefined}>
         <div ref={el} className={s.map} />
       </div>
@@ -406,6 +435,8 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
           getBus={getBus}
           onSelect={onSelect}
           onStop={onStop}
+          onLine={onLine}
+          fokus={fokus}
           onZurueck={() => wechsel3d(false)}
           lines={lines}
           points={points}
@@ -415,6 +446,7 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
           fitPadding={fitPadding}
           follow={follow}
           accent={ACCENT}
+          automatisch={start3d && !getippt.current}
         />
       )}
       {err && !drei && <div className={s.nokey}>{err}</div>}
@@ -426,7 +458,10 @@ export default function BusMap({ getBus, onSelect, onStop, lines, points = [], s
             </button>
           ))}
           {region3d.da && (
-            <button type="button" className={drei ? s.on : ""} onClick={() => wechsel3d(true)} aria-pressed={drei}>
+            <button type="button" className={drei ? s.on : ""} onClick={() => {
+                getippt.current = true;
+                wechsel3d(true);
+              }} aria-pressed={drei}>
               3D
             </button>
           )}

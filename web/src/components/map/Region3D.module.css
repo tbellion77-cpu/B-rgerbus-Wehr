@@ -1,22 +1,22 @@
-.wrap { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #10151c; }
+.wrap { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; overflow: hidden; background: #10151c; }
 .aus { visibility: hidden; pointer-events: none; }
 .aus * { visibility: hidden !important; }
-.bild { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: 0; }
+.bild { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: 0; }
 .bild:active { cursor: grabbing; }
 .bild:focus-visible { box-shadow: inset 0 0 0 3px var(--signal); }
 .ebene { overflow: hidden; pointer-events: none; }
 .schild { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; will-change: transform; }
-.schild > * { position: absolute; left: 0; top: 0; translate: -50% -50%; pointer-events: auto; }
-.neben > * { translate: 26px -50%; pointer-events: none; }
-.neben.links > * { translate: calc(-100% - 26px) -50%; }
-.busschild { translate: -50% -190% !important; padding: 7px 13px; border-radius: 12px; font: 700 16px/1.2 var(--sans); color: #fff; background: linear-gradient(150deg, #d42a30, #b51b21); box-shadow: 0 0 0 2px #fff, 0 6px 18px rgba(0, 0, 0, 0.45); white-space: nowrap; cursor: pointer; }
+.schild > * { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) !important; pointer-events: none; }
+.neben > * { transform: translate(26px, -50%) !important; pointer-events: none; }
+.neben.links > * { transform: translate(calc(-100% - 26px), -50%) !important; }
+.busschild { pointer-events: auto; transform: translate(-50%, -200%) !important; padding: 7px 13px; border-radius: 12px; font: 700 16px/1.2 var(--sans); color: #fff; background: linear-gradient(150deg, #d42a30, #b51b21); box-shadow: 0 0 0 2px #fff, 0 6px 18px rgba(0, 0, 0, 0.45); white-space: nowrap; cursor: pointer; }
 .busschild:empty { display: none; }
 
 .wetter { position: absolute; top: 84px; right: 14px; z-index: 6; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; max-width: 270px; padding: 10px 16px; border-radius: 16px; color: #fff; background: rgba(16, 21, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
-.wetter > b { font-size: 34px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.wetter > b { font-size: 2.125rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .wetter span { display: grid; }
-.wetter strong { font-size: 17px; line-height: 1.25; }
-.wetter small { font-size: 14px; line-height: 1.35; opacity: 0.88; }
+.wetter strong { font-size: 1.0625rem; line-height: 1.25; }
+.wetter small { font-size: 0.875rem; line-height: 1.35; opacity: 0.88; }
 .wetter button { min-height: 44px; width: 100%; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 11px; font: 600 16px/1 var(--sans); color: #fff; background: rgba(255, 255, 255, 0.12); cursor: pointer; }
 
 .zoom { position: absolute; right: 14px; bottom: 48px; z-index: 6; display: grid; border-radius: 14px; overflow: hidden; background: rgba(16, 21, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); }
@@ -25,22 +25,31 @@
 .zoom button:hover, .wetter button:hover { background: rgba(255, 255, 255, 0.2); }
 .zoom button:focus-visible, .wetter button:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
 
-.quellen { position: absolute; right: 14px; bottom: 8px; z-index: 6; max-width: 460px; font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000; text-align: right; }
+.quellen { position: absolute; right: 14px; bottom: 8px; z-index: 6; max-width: 460px; font-size: 0.75rem; color: #fff; text-shadow: 0 1px 3px #000; text-align: right; }
 .quellen summary { cursor: pointer; padding: 6px 0; }
 .quellen[open] { padding: 10px 14px; border-radius: 12px; background: rgba(16, 21, 28, 0.94); text-align: left; }
 
-.laden { position: absolute; inset: 0; z-index: 7; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; color: #fff; background: #10151c; }
-.laden p { margin: 0; font-size: 22px; font-weight: 700; }
+.laden { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 7; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; color: #fff; background: #10151c; }
+.laden p { margin: 0; font-size: 1.375rem; font-weight: 700; }
 .laden i { display: block; width: 240px; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.16); }
 .laden i b { display: block; height: 100%; background: var(--signal); transition: width 0.4s; }
-.laden small { font-size: 15px; opacity: 0.8; }
+.laden small { font-size: 0.9375rem; opacity: 0.8; }
 @media (min-width: 900px) { .laden { padding-left: 500px; } }
 @media (max-width: 899px) {
   .zoom { display: none; }
   .wetter { top: calc(66px + env(safe-area-inset-top, 0px)); right: 10px; padding: 8px 12px; max-width: 210px; backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(16, 21, 28, 0.86); }
-  .wetter > b { font-size: 28px; }
+  .wetter > b { font-size: 1.75rem; }
   .quelle { display: none; }
+  .wetter.knapp { flex-wrap: nowrap; gap: 8px; max-width: none; padding: 7px 12px; }
+  .knapp strong { font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
+  .knapp small, .knapp button { display: none; }
+  .knapp > b { font-size: 1.125rem; }
   .quellen { top: calc(70px + env(safe-area-inset-top, 0px)); bottom: auto; left: 12px; right: auto; max-width: calc(100% - 24px); text-align: left; }
   .quellen[open] { z-index: 8; }
 }
 @media (prefers-reduced-motion: reduce) { .laden i b { transition: none; } }
+
+@media (prefers-reduced-transparency: reduce) { .wetter { background: #10151c; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (max-height: 520px) and (orientation: landscape) { .quellen { top: auto; bottom: 6px; left: 390px; right: auto; } }
+@media (max-height: 520px) and (orientation: landscape) { .laden { padding-left: 390px; } .laden p { font-size: 1.125rem; } }
+@media (max-width: 899px) and (max-height: 740px) and (orientation: portrait) { .knapp { display: none; } }

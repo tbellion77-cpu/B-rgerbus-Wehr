@@ -11,6 +11,8 @@ export interface RegionFahrzeug {
   lon: number;
   kurs: number;
   modell?: (T: typeof THREE) => THREE.Group;
+  /** Farbe, in der das Fahrzeug durch Häuser scheint */
+  geist?: number;
 }
 export interface Region {
   start(): Promise<Region>;
@@ -18,6 +20,9 @@ export interface Region {
   pause(an: boolean): void;
   versatz(r: { top: number; bottom: number; left: number; right: number }): void;
   fasse(punkte: [number, number][], o?: { neigung?: number; richtung?: number; max?: number }): void;
+  /** Strecken als helle Fahrbahn hervorheben */
+  routen(l: [number, number][][]): void;
+  flieg(o: { lat?: number; lon?: number; abstand?: number; neigung?: number; richtung?: number }): void;
   fahrzeuge(l: RegionFahrzeug[]): void;
   lokal(lat: number, lon: number): [number, number];
   boden(x: number, z: number): number;
@@ -25,13 +30,16 @@ export interface Region {
   lageText(): string;
   beiBild?: (dt: number) => void;
   folgt: string | null;
-  tageslicht: boolean;
-  nacht: number;
-  w?: RegionWetter;
+  /** Schönwetter-Ansicht: heller Spätsommernachmittag statt echter Uhrzeit und echtem Wetter */
+  schoen: boolean;
+  /** echtes Wetter, unabhängig von der Ansicht */
+  echt?: RegionWetter;
   wetter: { fehler?: string; messung?: { temp?: { station: string; km: number } } };
   kam: THREE.PerspectiveCamera;
   linien: { setze(l: { coords: [number, number][]; color: string; width?: number; opacity?: number }[]): void };
-  steuer: { wach(): void; zoom(f: number): void; frei: unknown; z: { d: number; neig: number }; i: { d: number; neig: number } };
+  beiVerlust?: () => void;
+  verkehr: { minPx: number };
+  steuer: { gleite(o: { d?: number; neig?: number; gier?: number }, sekunden?: number): void; wach(): void; zoom(f: number): void; frei: unknown; z: { d: number; neig: number }; i: { d: number; neig: number } };
 }
 export interface RegionModul {
   Region: new (c: HTMLCanvasElement, o?: { pfad?: string; guete?: string | null; melde?: (name: string, anteil: number) => void }) => Region;

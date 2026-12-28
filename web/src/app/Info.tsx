@@ -13,6 +13,10 @@ export default function Info() {
     if (dunkel) delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = "dark";
     setDunkel(!dunkel);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dunkel ? "#f2f2f0" : "#0b0c0e");
+    try {
+      localStorage.setItem("bb-theme", dunkel ? "hell" : "dunkel");
+    } catch {}
   };
   return (
     <section className={s.block}>

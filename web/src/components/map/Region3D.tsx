@@ -4,9 +4,11 @@
 // Lädt das statische Modul aus public/region3d erst, wenn die Ansicht gewählt wird.
 import { useEffect, useRef, useState } from "react";
 import type { Vector3 } from "three";
+import { naechstes, type Ziel } from "./tippen";
 import type { MapBadge, MapBus, MapLine, MapPoint, MapStop } from "./BusMap";
 import type { Region, RegionModul } from "./welt3d";
 import { busModel } from "./BusModel";
+import { SHAPES } from "@/lib/fahrplan";
 import m from "./BusMap.module.css";
 import s from "./Region3D.module.css";
 
@@ -16,6 +18,8 @@ interface Props {
   getBus: () => MapBus[];
   onSelect?: (id: string) => void;
   onStop?: (id: string) => void;
+  onLine?: (linie: string) => void;
+  fokus?: { lon: number; lat: number } | null;
   onZurueck: () => void;
   lines: MapLine[];
   points: MapPoint[];
@@ -25,6 +29,8 @@ interface Props {
   fitPadding?: Pad;
   follow?: { dx?: number; dy?: number } | null;
   accent: number;
+  /** Ansicht wurde nicht angetippt, sondern ist die Startansicht */
+  automatisch?: boolean;
 }
 const RAND: Pad = { top: 60, bottom: 60, left: 60, right: 60 };
 const MODUL = "/region3d/js/region.js";
@@ -36,9 +42,12 @@ interface Schild {
   y: number;
   z: number;
   zu: boolean;
+  /** beim Antippen, mit Fangradius r */
+  tu?: () => void;
+  r: number;
 }
 
-export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, lines, points, stops, badges, fitKey, fitPadding, follow = null, accent }: Props) {
+export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, fokus = null, onZurueck, lines, points, stops, badges, fitKey, fitPadding, follow = null, accent, automatisch = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const ebene = useRef<HTMLDivElement>(null);
   const busEl = useRef<HTMLButtonElement>(null);
@@ -48,36 +57,58 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, l
   const [sichtbar, setSichtbar] = useState(false); // erstes fertiges Bild ist da
   const [laden, setLaden] = useState(0.03);
   const [fehler, setFehler] = useState(false);
-  const [tag, setTag] = useState(false);
-  const [wetter, setWetter] = useState<{ grad: string; lage: string; wind: string; quelle: string; dunkel: boolean } | null>(null);
-  const ref = useRef({ getBus, onSelect, onStop, follow, accent });
-  ref.current = { getBus, onSelect, onStop, follow, accent };
+  const [versuch, setVersuch] = useState(0); // zweiter Anlauf in sparsamer Güte, wenn der Grafikspeicher nicht reicht
+  // helle Ansicht als Start; im dunklen Design echte Uhrzeit und echtes Wetter
+  const [schoen, setSchoen] = useState(() => document.documentElement.dataset.theme !== "dark");
+  const [wetter, setWetter] = useState<{ grad: string; lage: string; wind: string; quelle: string } | null>(null);
+  const ref = useRef({ getBus, onSelect, onStop, onLine, follow, accent, onZurueck });
+  ref.current = { getBus, onSelect, onStop, onLine, follow, accent, onZurueck };
 
   useEffect(() => {
     let r: Region | null = null, weg = false;
+    // Startansicht klappt auf diesem Gerät nicht: ohne Umweg zum Satellitenbild
+    const scheitern = () => (automatisch ? ref.current.onZurueck() : setFehler(true));
     (async () => {
       const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ MODUL)) as RegionModul;
       if (weg || !canvas.current) return;
-      r = new mod.Region(canvas.current, { melde: (_n, f) => !weg && setLaden(f) });
+      r = new mod.Region(canvas.current, { guete: versuch ? "sparsam" : null, melde: (_n, f) => !weg && setLaden(f) });
+      r.beiVerlust = () => {
+        if (weg) return;
+        setBereit(false);
+        setSichtbar(false);
+        if (versuch) scheitern();
+        else setVersuch(1);
+      };
+      r.schoen = document.documentElement.dataset.theme !== "dark";
       await r.start();
       if (weg) return;
       region.current = r;
       (canvas.current as unknown as { __region: Region }).__region = r; // Fehlersuche im Browser
+      r.verkehr.minPx = 40; // Bus bleibt auch aus der Höhe gut sichtbar
       setBereit(true);
     })().catch((e) => {
       console.error("3D-Ansicht", e);
-      if (!weg) setFehler(true);
+      if (weg) return;
+      scheitern();
     });
     return () => {
       weg = true;
       region.current = null;
       r?.ende();
     };
-  }, []);
+  }, [versuch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (bereit) region.current?.pause(!aktiv);
   }, [aktiv, bereit]);
+
+  useEffect(() => {
+    if (bereit && region.current) region.current.schoen = schoen;
+  }, [schoen, bereit]);
+
+  useEffect(() => {
+    if (bereit) region.current?.routen(SHAPES.map((x) => x.coords)); // Straßen mit Busverkehr heller zeichnen
+  }, [bereit]);
 
   useEffect(() => {
     if (bereit) region.current?.linien.setze(lines);
@@ -88,13 +119,13 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, l
     const r = region.current, e = ebene.current;
     if (!bereit || !r || !e) return;
     const neu: Schild[] = [];
-    const setze = (el: HTMLElement, lon: number, lat: number, hoch: number, ebeneZ: number) => {
+    const setze = (el: HTMLElement, lon: number, lat: number, hoch: number, ebeneZ: number, tu?: () => void, radius = 32) => {
       const [x, z] = r.lokal(lat, lon);
       el.classList.add(s.schild);
       el.style.zIndex = String(ebeneZ);
       el.style.visibility = "hidden"; // bis zur ersten Platzierung
       e.append(el);
-      neu.push({ el, x, y: r.boden(x, z) + hoch, z, zu: false });
+      neu.push({ el, x, y: r.boden(x, z) + hoch, z, zu: false, tu, r: radius });
     };
     const kasten = (klasse: string, text: string) => {
       const d = document.createElement("div"), i = document.createElement("span");
@@ -106,12 +137,11 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, l
     for (const b of badges) {
       const [d, i] = kasten(m.lbadge, b.text);
       i.style.setProperty("--c", b.color);
-      setze(d, b.lon, b.lat, 16, 2);
+      setze(d, b.lon, b.lat, 16, 2, () => ref.current.onLine?.(b.text), 22);
     }
     for (const st of stops) {
-      const [d, i] = kasten(`${m.hsign} ${st.mine ? m.mine : ""}`, "H");
-      i.addEventListener("click", () => ref.current.onStop?.(st.id));
-      setze(d, st.lon, st.lat, 5, st.mine ? 3 : 1);
+      const [d] = kasten(`${m.hsign} ${st.mine ? m.mine : ""}`, "H");
+      setze(d, st.lon, st.lat, 5, st.mine ? 3 : 1, () => ref.current.onStop?.(st.id));
     }
     for (const p of points) {
       const [d] = kasten(m.label, p.label);
@@ -149,7 +179,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, l
         el.classList.toggle(s.links, ((1 - v.x) / 2) * W < 300 && v.x > 0); // am rechten Rand nach links klappen
       };
       const b = ref.current.getBus()[0];
-      r.fahrzeuge(b ? [{ id: "bus", lat: b.lat, lon: b.lon, kurs: b.course, modell: (T) => busModel(ref.current.accent, T) }] : []);
+      r.fahrzeuge(b ? [{ id: "bus", lat: b.lat, lon: b.lon, kurs: b.course, modell: (T) => busModel(ref.current.accent, T), geist: ref.current.accent }] : []);
       const e = busEl.current;
       if (e) {
         if (b) {
@@ -161,20 +191,21 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, l
       }
       bild++;
       if (bild === 3) setSichtbar(true);
+      const [bx, bz] = b ? r.lokal(b.lat, b.lon) : [1e9, 1e9];
       schilder.current.forEach((a, i) => {
+        if (ref.current.follow && a.tu && Math.hypot(a.x - bx, a.z - bz) < 26) return void (a.el.style.visibility = "hidden"); // Bus nicht verdecken
         if ((bild + i) % 15 === 0) a.zu = verdeckt(a);
         lege(a.el, a.x, a.y, a.z, a.zu);
       });
       ebene.current?.classList.toggle(m.far, r.steuer.i.d > 2200);
-      if (performance.now() - zuletzt > 1000 && r.w) {
+      if (performance.now() - zuletzt > 1000 && r.echt) {
         zuletzt = performance.now();
-        const st = r.wetter.messung?.temp, w = r.w;
+        const st = r.wetter.messung?.temp, w = r.echt;
         const n = {
           grad: `${Math.round(w.temp)}°`,
           lage: r.lageText(),
           wind: `Wind ${Math.round(w.wind)} km/h`,
           quelle: r.wetter.fehler ? "Wetter derzeit nicht abrufbar, Beispielwetter" : w.quelle === "Messung" && st ? `Gemessen in ${st.station} (DWD)` : "Vorhersage des DWD",
-          dunkel: r.nacht > 0.3 || r.tageslicht,
         };
         setWetter((o) => (o && JSON.stringify(o) === JSON.stringify(n) ? o : n));
       }
@@ -186,17 +217,14 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, l
 
   // Bildausschnitt: Bedienfelder freihalten, Strecke einpassen oder dem Bus folgen
   const dx = follow?.dx ?? 0, dy = follow?.dy ?? 0, folgt = Boolean(follow);
-  const inhalt = useRef({ lines, points, fitPadding });
-  inhalt.current = { lines, points, fitPadding };
+  const inhalt = useRef({ lines, points, fitPadding, fokus });
+  inhalt.current = { lines, points, fitPadding, fokus };
   useEffect(() => {
     const r = region.current;
     if (!bereit || !aktiv || !r) return;
     if (folgt) {
-      r.versatz({ top: 0, right: 0, left: 2 * dx, bottom: 2 * dy });
-      r.steuer.frei = null;
       r.folgt = "bus";
-      r.steuer.z.d = 95;
-      r.steuer.z.neig = 27;
+      r.steuer.gleite({ d: canvas.current!.clientWidth < 700 ? 330 : 290, neig: 37 }, 4); // Drohnenflug: hoch, weit und ruhig
       return () => {
         r.folgt = null;
       };
@@ -206,41 +234,66 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onZurueck, l
     if (pad.left + pad.right > W * 0.8 || pad.top + pad.bottom > H * 0.85) pad = { top: 60, bottom: Math.round(H * 0.45), left: 24, right: 24 };
     pad = { ...pad, top: Math.min(pad.top, 80), bottom: pad.bottom > 200 ? pad.bottom : 50 };
     r.versatz(pad);
+    const f = inhalt.current.fokus;
+    if (f) return r.flieg({ lat: f.lat, lon: f.lon, abstand: 420, neigung: 34 });
     r.fasse([...l.flatMap((x) => x.coords), ...p.map((x) => [x.lon, x.lat] as [number, number])], { neigung: 40 });
-  }, [fitKey, folgt, dx, dy, bereit, aktiv]);
+  }, [fitKey, folgt, bereit, aktiv]);
+  // Infofeld größer oder kleiner: nur die Bildmitte gleitet mit, Höhe und Blickwinkel bleiben
+  useEffect(() => {
+    if (bereit && aktiv && folgt) region.current?.versatz({ top: 0, right: 0, left: 2 * dx, bottom: 2 * dy });
+  }, [dx, dy, folgt, bereit, aktiv]);
 
+  // Antippen: Liniennummer oder nächstgelegene Haltestelle im Umkreis des Fingers
+  const start = useRef<[number, number]>([0, 0]);
+  const treffer = (px: number, py: number) => {
+    const r = region.current, c = canvas.current;
+    if (!r || !c) return null;
+    const k = c.getBoundingClientRect(), v = r.kam.position.clone();
+    const ziele: Ziel[] = schilder.current.flatMap((a) => {
+      if (!a.tu || a.zu) return [];
+      r.projiziere(a.x, a.y, a.z, v);
+      return v.z < 1 ? [{ x: ((v.x + 1) / 2) * k.width, y: ((1 - v.y) / 2) * k.height, r: a.r, tu: a.tu }] : [];
+    });
+    return naechstes(px - k.left, py - k.top, ziele);
+  };
   const zoome = (f: number) => {
     region.current?.steuer.wach();
     region.current?.steuer.zoom(f);
   };
-  const tageslicht = () => {
-    const r = region.current;
-    if (!r) return;
-    r.tageslicht = !r.tageslicht;
-    setTag(r.tageslicht);
-  };
 
   return (
     <div className={`${s.wrap} ${aktiv ? "" : s.aus}`} aria-hidden={!aktiv}>
-      <canvas ref={canvas} className={s.bild} tabIndex={aktiv ? 0 : -1} aria-label="3D-Karte von Wehr. Ziehen verschiebt, zwei Finger drehen und zoomen." />
+      <canvas
+        key={versuch}
+        ref={canvas}
+        className={s.bild}
+        tabIndex={aktiv ? 0 : -1}
+        onPointerDown={(e) => {
+          start.current = [e.clientX, e.clientY];
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType === "mouse" && !e.buttons) e.currentTarget.style.cursor = treffer(e.clientX, e.clientY) ? "pointer" : "";
+        }}
+        onClick={(e) => {
+          if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) < 8) treffer(e.clientX, e.clientY)?.tu();
+        }}
+        aria-label="3D-Karte von Wehr. Ziehen verschiebt, zwei Finger drehen und zoomen." />
       <div ref={ebene} className={`${s.ebene} ${m.map}`}>
         <button ref={busEl} type="button" className={s.schild} style={{ zIndex: 5, visibility: "hidden" }} aria-label="Bürgerbus antippen" onClick={() => ref.current.onSelect?.("bus")}>
           <span className={s.busschild} />
         </button>
       </div>
       {sichtbar && wetter && (
-        <div className={s.wetter}>
+        <div className={`${s.wetter} ${folgt ? s.knapp : ""}`}>
           <b>{wetter.grad}</b>
           <span>
             <strong>{wetter.lage}</strong>
             <small>{wetter.wind}</small>
             <small className={s.quelle}>{wetter.quelle}</small>
           </span>
-          {wetter.dunkel && (
-            <button type="button" onClick={tageslicht} aria-pressed={tag}>
-              {tag ? "Echte Uhrzeit" : "Heller zeigen"}
-            </button>
-          )}
+          <button type="button" onClick={() => setSchoen(!schoen)}>
+            {schoen ? "Echtes Wetter zeigen" : "Helle Ansicht"}
+          </button>
         </div>
       )}
       {sichtbar && (

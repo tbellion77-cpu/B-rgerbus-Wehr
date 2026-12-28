@@ -10,9 +10,11 @@ import { IChevron, IInfo, ILinien, IMap, ITafel } from "@/components/Icons";
 import { Logo } from "@/components/Logo";
 import { LINE, LINES, MIN, SHAPES, STOPS, STOP_LIST, busAt, linePoint, linesAt, nextDepartures, progressOn, splitShape, type Departure } from "@/lib/fahrplan";
 import { fmt, tag } from "@/lib/text";
+import { beendeBeispiel, jetzt, starteBeispiel } from "@/lib/uhr";
 import DreiHalte, { hierIdx } from "./DreiHalte";
-import { Haltestelle, Lage, Start } from "./Fahrplan";
+import { HaltKarte, Haltestelle, Lage, Start } from "./Fahrplan";
 import Info from "./Info";
+import Infofeld from "./Infofeld";
 import { Linie, Linien } from "./Linien";
 import { LinienNr } from "./Tafel";
 import s from "./page.module.css";
@@ -34,6 +36,12 @@ const MENUE = [
 ] as const;
 const VORLAUF = 10 * MIN; // Bus auf der Karte ab 10 Min. vor der Abfahrt an Ihrer Haltestelle
 
+/** Datensparmodus eingeschaltet: mit dem Satellitenbild starten statt 25 bis 60 MB zu laden.
+ *  Die geschätzte Netzart (effectiveType) taugt dafür nicht, sie meldet beim Laden oft kurz „3g“. */
+function sparsam() {
+  return typeof navigator !== "undefined" && Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+}
+
 function App() {
   const q = useSearchParams();
   const [tab, setTab] = useState<Tab>(() => (q.get("karte") === "3d" && !q.get("halt") ? "karte" : q.get("linie") ? "linien" : "plan"));
@@ -41,11 +49,14 @@ function App() {
   const [lineSel, setLineSel] = useState<string | null>(() => (LINE[q.get("linie") ?? ""] ? q.get("linie") : null));
   const [selKey, setSelKey] = useState<string | null>(null);
   const [view, setView] = useState<"route" | "3d">(() => (q.get("ansicht") === "strecke" ? "route" : "3d"));
-  const [welt3d, setWelt3d] = useState(() => q.get("karte") === "3d");
+  const [welt3d, setWelt3d] = useState(() => q.get("karte") !== "satellit" && !sparsam()); // Karte startet in 3D
   const [desktop, setDesktop] = useState<boolean | null>(null);
+  const [quer, setQuer] = useState(false); // Handy im Querformat: Infofeld links statt unten
   const [karteDa, setKarteDa] = useState(false);
   const [unten, setUnten] = useState(200); // Höhe des Infofelds über der Karte
   const [recent, setRecent] = useState<string[]>([]); // zuletzt gewählte Haltestellen, nur im Browser des Fahrgasts
+  const [beispiel, setBeispiel] = useState(false); // Beispielfahrt läuft (eigene, schnellere Uhr)
+  const [kopiert, setKopiert] = useState(false);
   const [, tick] = useState(0);
   const inhalt = useRef<HTMLDivElement>(null);
 
@@ -54,13 +65,22 @@ function App() {
       const r = JSON.parse(localStorage.getItem("bb-recent") || "[]");
       if (Array.isArray(r)) setRecent(r.filter((x) => typeof x === "string" && STOPS[x]).slice(0, 3));
     } catch {}
-    const mq = window.matchMedia("(min-width: 900px)"), read = () => setDesktop(mq.matches);
+    const mq = window.matchMedia("(min-width: 900px) and (min-height: 521px)"), mqQ = window.matchMedia("(max-height: 520px) and (orientation: landscape)");
+    const read = () => {
+      setDesktop(mq.matches);
+      setQuer(mqQ.matches);
+    };
     read();
-    mq.addEventListener?.("change", read);
+    window.addEventListener("resize", read);
+    // iOS Safari zeigt :active (Rückmeldung beim Drücken) nur mit einem Touch-Zuhörer
+    const nichts = () => {};
+    document.addEventListener("touchstart", nichts, { passive: true });
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
     const id = setInterval(() => tick((x) => x + 1), 1000);
     return () => {
       clearInterval(id);
-      mq.removeEventListener?.("change", read);
+      window.removeEventListener("resize", read);
+      document.removeEventListener("touchstart", nichts);
     };
   }, []);
   useEffect(() => {
@@ -68,11 +88,13 @@ function App() {
     if (stopId && !selKey?.endsWith("-bus")) p.set("halt", stopId);
     if (lineSel && !stopId) p.set("linie", lineSel);
     if (view === "route") p.set("ansicht", "strecke");
-    if (welt3d) p.set("karte", "3d");
-    history.replaceState(null, "", p.size ? `?${p}` : location.pathname);
-  }, [stopId, selKey, lineSel, view, welt3d]);
+    if (!welt3d && karteDa) p.set("karte", "satellit");
+    if (beispiel) p.set("demo", "1");
+    const qs = p.toString();
+    history.replaceState(null, "", qs ? `?${qs}` : location.pathname);
+  }, [stopId, selKey, lineSel, view, welt3d, karteDa, beispiel]);
 
-  const now = Date.now();
+  const now = jetzt();
   const bus = busAt(now);
   const deps = useMemo(() => (stopId ? nextDepartures(stopId, now, 12) : []), [stopId, Math.floor(now / 15_000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const [halten, setHalten] = useState<Departure | null>(null); // gewählte Fahrt bleibt bis zum Fahrtende offen, auch nach Ihrem Halt
@@ -106,6 +128,22 @@ function App() {
     setTab("plan");
     nachOben();
   };
+  /** Haltestelle auf der Karte angetippt: Karte bleibt offen und fliegt hin, das Infofeld bzw. Menü zeigt den Halt */
+  const tippHalt = (id: string) => {
+    if (desktop) return pickStop(id);
+    merke(id);
+    setStopId(id);
+    setSelKey(null);
+    setLineSel(null);
+    setTab("karte");
+  };
+  const tippLinie = (l: string) => {
+    setLineSel(l);
+    setStopId(null);
+    setSelKey(null);
+    setTab(desktop ? "linien" : "karte");
+    nachOben();
+  };
   const pickDep = (halt: string, d: Departure) => {
     setStopId(halt);
     setLineSel(null);
@@ -115,7 +153,7 @@ function App() {
     nachOben();
   };
   const followBus = () => {
-    const b = busAt(Date.now());
+    const b = busAt(jetzt());
     if (!b) return;
     const nx = b.trip.st[Math.min(b.idx + 1, b.trip.st.length - 1)];
     const i = Math.min(b.idx + 1, b.trip.st.length - 2);
@@ -127,9 +165,47 @@ function App() {
     if (mitfahrt) setStopId(null);
   };
 
+  // ---------- Beispielfahrt ----------
+  const beispielAn = () => {
+    if (!starteBeispiel()) return;
+    setBeispiel(true);
+    followBus();
+  };
+  const beispielAus = () => {
+    beendeBeispiel();
+    setBeispiel(false);
+    waehleTab("plan");
+  };
+  useEffect(() => {
+    if (q.get("demo") === "1") beispielAn(); // Link zum Weiterschicken: /?demo=1
+    return beendeBeispiel;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Beispiel läuft von selbst weiter: nächste Linie, nach der letzten von vorn
+  const rundeAus = beispiel && !bus;
+  const linieAus = beispiel && mitfahrt && now >= bis;
+  useEffect(() => {
+    if (!rundeAus && !linieAus) return;
+    const id = setTimeout(() => {
+      if (!busAt(jetzt())) starteBeispiel();
+      if (linieAus) followBus();
+    }, 1500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rundeAus, linieAus]);
+  const teilen = async () => {
+    const url = `${location.origin}/?demo=1`;
+    try {
+      if (navigator.share && !desktop) return void (await navigator.share({ title: "BürgerBus Wehr", text: "Beispielfahrt mit dem BürgerBus Wehr", url }));
+      await navigator.clipboard.writeText(url);
+      setKopiert(true);
+      setTimeout(() => setKopiert(false), 2500);
+    } catch {}
+  };
+
   // ---------- Karte ----------
   const getBus = useCallback((): MapBus[] => {
-    const t = Date.now();
+    const t = jetzt();
     if (sel && (t < von || t >= bis)) return [];
     const b = busAt(t);
     return b ? [{ id: "bus", lon: b.lon, lat: b.lat, course: b.course, moving: b.moving, label: `Linie ${b.trip.linie}`, color: LINE[b.trip.linie].color }] : [];
@@ -140,7 +216,7 @@ function App() {
     if (sel) {
       const c = LINE[sel.linie];
       if (!live) return [{ id: "todo", coords: c.shape, color: c.color, width: 3, opacity: 0.7 }];
-      const [done, todo] = splitShape(c.shape, progressOn(sel.trip, Date.now()));
+      const [done, todo] = splitShape(c.shape, progressOn(sel.trip, jetzt()));
       return [
         { id: "done", coords: done, color: "#ffffff", width: 2, opacity: 0.4 },
         { id: "todo", coords: todo, color: c.color, width: 3, opacity: 0.7 },
@@ -178,9 +254,16 @@ function App() {
   const messe = useCallback((el: HTMLElement | null) => {
     beob.current?.disconnect();
     if (!el) return;
+    if (typeof ResizeObserver === "undefined") return;
     beob.current = new ResizeObserver(() => setUnten(Math.round((window.innerHeight - el.getBoundingClientRect().top) / 12) * 12));
     beob.current.observe(el);
   }, []);
+
+  // Seitenwechsel mit Richtung: tiefer = von rechts, zurück = von links, anderer Menüpunkt = weich einblenden
+  const ort = `${tab}|${stopId ?? ""}|${lineSel ?? ""}|${sel ? "f" : ""}`, tiefe = (stopId || lineSel ? 1 : 0) + (sel ? 1 : 0);
+  const war = useRef({ ort, tiefe, tab, weg: "wegNeu" });
+  if (war.current.ort !== ort) war.current = { ort, tiefe, tab, weg: tiefe > war.current.tiefe ? "wegTiefer" : tiefe < war.current.tiefe && tab === war.current.tab ? "wegZurueck" : "wegNeu" };
+  const weg = war.current.weg;
 
   if (desktop === null) return <main className={s.page} />;
   const follow3d = view === "3d" && live;
@@ -197,8 +280,9 @@ function App() {
       titel = `${tag(d.dep, now)}, ${fmt(d.dep)} Uhr`;
       unter = `Ab ${fmt(von)} Uhr sehen Sie hier den Bus.`;
     } else if (mitfahrt) {
-      titel = "Der Bus ist unterwegs";
-      unter = LINE[d.linie].name;
+      titel = LINE[d.linie].name;
+      const nx = d.trip.st.find((x) => x.t > now);
+      unter = nx ? `Nächster Halt ${STOPS[nx.id].name}` : "Der Bus ist unterwegs";
     } else if (now < d.dep - 0.3 * MIN) {
       titel = m <= 1 ? "Der Bus ist gleich da" : <>Noch {m} Minuten</>;
       unter = `${STOPS[stopId!].name}, ${fmt(d.dep)} Uhr`;
@@ -209,8 +293,8 @@ function App() {
       titel = "Gute Fahrt!";
       unter = LINE[d.linie].name;
     }
-    return (
-      <>
+    return {
+      kopf: (
         <div className={s.fahrtKopf}>
           <div>
             <h1>{titel}</h1>
@@ -218,24 +302,28 @@ function App() {
           </div>
           <LinienNr linie={d.linie} />
         </div>
-        {live && <DreiHalte trip={d.trip} now={now} mein={d.idx} farbe={LINE[d.linie].color} />}
-        {now >= bis && bus && (
-          <button type="button" className={s.haupt} onClick={followBus}>
-            Weiter mit Linie {bus.trip.linie}
-          </button>
-        )}
-        {live && (
-          <div className={s.wahl} role="group" aria-label="Ansicht der Fahrt">
-            <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")}>
-              Mitfahren
+      ),
+      rest: (
+        <>
+          {live && <DreiHalte trip={d.trip} now={now} mein={d.idx} farbe={LINE[d.linie].color} />}
+          {now >= bis && bus && (
+            <button type="button" className={s.haupt} onClick={followBus}>
+              Weiter mit Linie {bus.trip.linie}
             </button>
-            <button type="button" aria-pressed={view === "route"} onClick={() => setView("route")}>
-              Ganze Strecke
-            </button>
-          </div>
-        )}
-      </>
-    );
+          )}
+          {live && (
+            <div className={s.wahl} role="group" aria-label="Ansicht der Fahrt" data-an={view === "3d" ? 0 : 1}>
+              <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")}>
+                Mitfliegen
+              </button>
+              <button type="button" aria-pressed={view === "route"} onClick={() => setView("route")}>
+                Ganze Strecke
+              </button>
+            </div>
+          )}
+        </>
+      ),
+    };
   };
   const seite =
     tab === "info" ? (
@@ -256,7 +344,7 @@ function App() {
     ) : stopId ? (
       <Haltestelle key={stopId} id={stopId} now={now} onZurueck={() => setStopId(null)} onAbfahrt={pickDep} />
     ) : (
-      <Start bus={bus} now={now} recent={recent} onHalt={pickStop} onAbfahrt={pickDep} onFolgen={followBus} />
+      <Start bus={bus} now={now} recent={recent} onHalt={pickStop} onAbfahrt={pickDep} onFolgen={followBus} onBeispiel={beispielAn} />
     );
   const menue = (
     <nav className={s.menue} aria-label="Menü">
@@ -268,6 +356,20 @@ function App() {
       ))}
     </nav>
   );
+  const leiste = beispiel && (
+    <div className={s.beispiel} role="status">
+      <span>
+        <b>Beispielfahrt</b> <small>{kopiert ? "Link kopiert" : "Zeitraffer, nicht live"}</small>
+      </span>
+      <button type="button" onClick={teilen}>
+        Teilen
+      </button>
+      <button type="button" onClick={beispielAus}>
+        Beenden
+      </button>
+    </div>
+  );
+  const fokus = stopId && !sel ? { lon: STOPS[stopId].lon, lat: STOPS[stopId].lat } : null;
   const kopf = (
     <header className={s.kopf}>
       <Logo className={s.marke} />
@@ -277,23 +379,27 @@ function App() {
       </time>
     </header>
   );
-  const pad = desktop ? { top: 90, bottom: 60, left: 500, right: 90 } : { top: 80, bottom: unten + 20, left: 36, right: 36 };
+  const pad = desktop ? { top: 90, bottom: 60, left: 500, right: 90 } : quer ? { top: 60, bottom: 30, left: 400, right: 40 } : { top: 80, bottom: unten + 20, left: 36, right: 36 };
+
+  const f = sel ? fahrt() : null;
 
   return (
-    <main className={`${s.page} ${desktop ? s.desk : ""}`}>
+    <main className={`${s.page} ${quer ? s.quer : ""} ${desktop ? s.desk : ""}`}>
       {karteDa && (
         <BusMap
           aktiv={karteVorn}
           getBus={getBus}
           onSelect={sel ? undefined : followBus}
-          onStop={pickStop}
+          onStop={tippHalt}
+          onLine={tippLinie}
+          fokus={fokus}
           lines={lines}
           points={points}
           badges={badges}
           stops={stopMarks}
           fitKey={follow3d || !karteVorn ? undefined : `${stopId}-${lineSel}-${sel?.key}-${live}-${desktop ? "d" : unten}-${view}`}
           fitPadding={pad}
-          follow={follow3d ? { tilt: 60, zoom: 18, dx: desktop ? 240 : 0, dy: desktop ? 0 : Math.round(unten / 2) } : null}
+          follow={follow3d ? { tilt: 58, zoom: 16.7, dx: desktop ? 240 : quer ? 180 : 0, dy: desktop || quer ? 0 : Math.round(unten / 2 - 45) } : null}
           start3d={welt3d}
           onBase={setWelt3d}
           className={s.map}
@@ -301,51 +407,82 @@ function App() {
       )}
       {desktop ? (
         <aside className={s.panel}>
-          {kopf}
-          {menue}
-          <div ref={inhalt} className={s.inhalt}>
-            {sel ? (
-              <>
-                <button type="button" className={s.zurueck} onClick={schliessen}>
-                  <IChevron /> Zurück
-                </button>
-                {fahrt()}
-              </>
-            ) : (
-              seite
-            )}
+          <div ref={inhalt} className={s.roll}>
+            <div className={s.oben}>
+              {kopf}
+              {menue}
+              {leiste}
+            </div>
+            <div key={ort} className={`${s.inhalt} ${s[weg]}`}>
+              {f ? (
+                <>
+                  <button type="button" className={s.zurueck} onClick={schliessen}>
+                    <IChevron /> Zurück
+                  </button>
+                  {f.kopf}
+                  {f.rest}
+                </>
+              ) : (
+                seite
+              )}
+            </div>
           </div>
         </aside>
-      ) : sel ? (
+      ) : f ? (
         <>
           <button type="button" className={`${s.zurueck} ${s.schwebt}`} onClick={schliessen}>
             <IChevron /> Zurück
           </button>
-          <section ref={messe} className={s.feld}>
-            {fahrt()}
-          </section>
+          <Infofeld
+            key={sel?.trip.key}
+            onHoehe={(h) => setUnten(Math.round(h / 12) * 12)}
+            kopf={
+              <>
+                {leiste}
+                {f.kopf}
+              </>
+            }
+          >
+            {f.rest}
+          </Infofeld>
         </>
       ) : tab === "karte" ? (
         <div ref={messe} className={s.feldUeberMenue}>
           <section className={s.feld}>
-            {lineSel ? (
-              <div className={s.fahrtKopf}>
-                <div>
-                  <h1>{LINE[lineSel].name}</h1>
-                  <p>Haltestelle antippen für die Abfahrten.</p>
+            {leiste}
+            {stopId ? (
+              <HaltKarte id={stopId} now={now} onZu={() => setStopId(null)} onAbfahrt={pickDep} onAlle={() => setTab("plan")} />
+            ) : lineSel ? (
+              <>
+                <div className={s.fahrtKopf}>
+                  <div>
+                    <h1>{LINE[lineSel].name}</h1>
+                    <p>Tippen Sie auf eine Haltestelle.</p>
+                  </div>
+                  <LinienNr linie={lineSel} />
                 </div>
-                <LinienNr linie={lineSel} />
-              </div>
+                <div className={s.paar}>
+                  <button type="button" className={s.haupt} onClick={() => setTab("linien")}>
+                    Alle Halte
+                  </button>
+                  <button type="button" className={s.neben} onClick={() => setLineSel(null)}>
+                    Alle Linien
+                  </button>
+                </div>
+              </>
             ) : (
-              <Lage bus={bus} now={now} onFolgen={followBus} knapp />
+              <Lage bus={bus} now={now} onFolgen={followBus} onBeispiel={beispielAn} knapp />
             )}
           </section>
           {menue}
         </div>
       ) : (
-        <div className={s.blatt}>
-          {kopf}
-          <div ref={inhalt} className={s.inhalt}>
+        <div ref={inhalt} className={`${s.blatt} ${s.roll}`}>
+          <div className={s.oben}>
+            {kopf}
+            {leiste}
+          </div>
+          <div key={ort} className={`${s.inhalt} ${s[weg]}`}>
             {seite}
           </div>
           {menue}

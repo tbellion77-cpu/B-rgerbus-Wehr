@@ -418,8 +418,18 @@
   margin-bottom: 4px;
 }
 
+@media (min-width: 900px) {
+  .seg { background: rgba(255, 255, 255, 0.93); }
+  :global(:root[data-theme="dark"]) .seg { background: rgba(20, 21, 24, 0.9); }
+}
 /* 3D-Welt ist vorn: flache Karte samt Schildern und Knöpfen ausblenden */
 .ruht :global(.maplibregl-map),
 .ruht :global(.maplibregl-map) * {
   visibility: hidden !important;
+}
+
+/* Tipps nimmt die Karte selbst entgegen (nächstgelegenes Ziel), Schilder lassen sie durch */
+.map .hsign,
+.map .lbadge {
+  pointer-events: none;
 }
