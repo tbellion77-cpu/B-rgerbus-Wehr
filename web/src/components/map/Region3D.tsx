@@ -9,6 +9,7 @@ import type { MapBadge, MapBus, MapLine, MapPoint, MapStop } from "./BusMap";
 import type { Region, RegionModul } from "./welt3d";
 import { busModel } from "./BusModel";
 import { SHAPES } from "@/lib/fahrplan";
+import region3d from "@/data/region3d.json";
 import m from "./BusMap.module.css";
 import s from "./Region3D.module.css";
 
@@ -33,7 +34,7 @@ interface Props {
   automatisch?: boolean;
 }
 const RAND: Pad = { top: 60, bottom: 60, left: 60, right: 60 };
-const MODUL = "/region3d/js/region.js";
+const MODUL = `/region3d/${region3d.fassung}/js/region.js`;
 
 /** Ein Schild über der Karte: Ort im Modell, Höhe über Boden und ob das Gelände es verdeckt */
 interface Schild {
