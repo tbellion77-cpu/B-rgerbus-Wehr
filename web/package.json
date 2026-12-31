@@ -7,7 +7,7 @@
     "predev": "npm run data",
     "prebuild": "npm run data",
     "dev": "next dev -p 5610",
-    "build": "next build",
+    "build": "node scripts/bauen.mjs",
     "start": "npx serve out -l 5610"
   },
   "dependencies": {

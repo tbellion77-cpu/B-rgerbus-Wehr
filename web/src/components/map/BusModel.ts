@@ -1,8 +1,10 @@
-// 3D-Bürgerbus: schlichter Kleinbus aus Grundformen (kein fremdes Modell, keine Marken, keine Kennzeichen).
+// 3D-Bürgerbus: in Blender nach dem echten Wehrer Bus gebaut (blender/bus_blender.py → public/models/buergerbus.glb, ohne Herstellerlogo und Kennzeichen).
+// busModel() ist der schlichte Ersatz aus Grundformen, falls die Datei nicht lädt.
 // Maße in Metern, Y = oben, Front entlang +Z.
 import * as THREE from "three";
 
-export const LEN = 5.9; // Meter, Kleinbus mit 8 Fahrgastplätzen
+export const LEN = 6.1; // Meter
+export const BUS_GLB = "/models/buergerbus.glb";
 const W = 2.0;
 export const MIN_PX = 44; // Mindestlänge auf dem Bildschirm
 
@@ -71,3 +73,58 @@ export function busModel(accent: number, T: typeof THREE = THREE) {
   return g;
 }
 
+
+/** Himmel und Straße als Spiegelbild für Lack und Scheiben (kleines Rundumbild, selbst gezeichnet) */
+function spiegelbild(T: typeof THREE) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const x = c.getContext("2d")!, g = x.createLinearGradient(0, 0, 0, 128);
+  for (const [o, f] of [[0, "#6f9fd0"], [0.3, "#a9c8e6"], [0.47, "#f3f6f8"], [0.5, "#8f9288"], [0.56, "#5d5f5a"], [1, "#3c3d3d"]] as const) g.addColorStop(o, f);
+  x.fillStyle = g;
+  x.fillRect(0, 0, 256, 128);
+  // Häuser und Bäume am Horizont, damit Spiegelungen lebendig wirken
+  for (let i = 0; i < 40; i++) {
+    x.fillStyle = ["#4e5a45", "#8c8478", "#5f6b52", "#a39a8c"][i % 4];
+    const h = 5 + ((i * 37) % 11);
+    x.fillRect(i * 6.4, 64 - h, 6.6, h);
+  }
+  const s = x.createRadialGradient(70, 30, 1, 70, 30, 26);
+  s.addColorStop(0, "rgba(255,255,250,1)");
+  s.addColorStop(1, "rgba(255,255,250,0)");
+  x.fillStyle = s;
+  x.fillRect(40, 0, 60, 60);
+  const t = new T.CanvasTexture(c);
+  t.mapping = T.EquirectangularReflectionMapping;
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+
+/** Werkstoffe einrichten und bewegliche Teile heraussuchen (Räder drehen, Vorderräder lenken, Licht bei Nacht) */
+export function busFertig(bus: THREE.Object3D, T: typeof THREE = THREE, hochZ = false) {
+  const env = spiegelbild(T);
+  const raeder: THREE.Object3D[] = [];
+  const stoffe = new Map<string, THREE.MeshStandardMaterial>();
+  bus.traverse((o) => {
+    if (/^rad_[vh][lr]$/.test(o.name)) {
+      o.rotation.order = "YXZ";
+      o.userData.vorn = o.name[4] === "v";
+      raeder.push(o);
+    }
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (!m) return;
+    let n = stoffe.get(m.name);
+    if (!n) {
+      stoffe.set(m.name, (n = m.clone()));
+      n.envMap = env;
+      if (hochZ) n.envMapRotation.set(-Math.PI / 2, 0, 0); // Kartenwelt mit Z nach oben
+      n.metalness = Math.min(n.metalness, 0.6);
+      if (m.name === "lack_weiss") n.color.set(0xffffff);
+      n.userData.spiegel = n.envMapIntensity = /^glas/.test(m.name) ? 1.5 : /^lack/.test(m.name) ? 1 : /chrom|licht/.test(m.name) ? 1 : 0.35;
+      if (n.map) n.map.anisotropy = 8;
+      if (n.transparent) n.depthWrite = false;
+    }
+    (o as THREE.Mesh).material = n;
+  });
+  return { vorn: stoffe.get("licht_vorn"), hint: stoffe.get("licht_hinten"), raeder, umgebung: [...stoffe.values()] };
+}

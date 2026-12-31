@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 npm run build
 D="$(mktemp -d)/buergerbus-wehr"
-cp -R out "$D"
+cp -Rc out "$D"  # Klon spart Platz
 cp deploy/vercel.json "$D/vercel.json"
 cd "$D"
 npx -y vercel@latest link --yes --project buergerbus-wehr >/dev/null

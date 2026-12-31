@@ -2,9 +2,10 @@
 // Jede Fassung liegt in einem eigenen Ordner (Prüfsumme): So mischt kein Browser neue Programme mit alten, noch gespeicherten Daten.
 // Fehlt das Projekt (z. B. Cloud-Sitzung), bleibt eine vorhandene Kopie bestehen; ohne Kopie blendet die App „3D“ aus.
 import { createHash } from "node:crypto";
-import { constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { klone } from "./klone.mjs";
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(web, "../../region-3d/web"), dst = join(web, "public/region3d");
 const TEILE = ["js", "vendor", "daten"];
@@ -16,7 +17,10 @@ if (existsSync(join(src, "js/region.js"))) {
   const ziel = join(dst, h.digest("hex").slice(0, 10));
   rmSync(dst, { recursive: true, force: true });
   mkdirSync(ziel, { recursive: true });
-  for (const d of TEILE) cpSync(join(src, d), join(ziel, d), { recursive: true, mode: constants.COPYFILE_FICLONE, filter: nimm });
+  for (const d of TEILE) {
+    klone(join(src, d), join(ziel, d));
+    rmSync(join(ziel, d, "maplibre"), { recursive: true, force: true });
+  }
   console.log(`region-3d → ${ziel.slice(web.length + 1)}`);
 } else console.log(existsSync(dst) ? "region-3d nicht gefunden, vorhandene Kopie bleibt" : "region-3d nicht gefunden, App ohne 3D-Ansicht");
 const fassung = existsSync(dst) ? (readdirSync(dst).find((d) => existsSync(join(dst, d, "js/region.js"))) ?? "") : "";

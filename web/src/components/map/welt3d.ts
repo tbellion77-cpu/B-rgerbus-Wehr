@@ -44,5 +44,7 @@ export interface Region {
   steuer: { gleite(o: { d?: number; neig?: number; gier?: number }, sekunden?: number): void; wach(): void; zoom(f: number): void; frei: unknown; z: { d: number; neig: number }; i: { d: number; neig: number } };
 }
 export interface RegionModul {
-  Region: new (c: HTMLCanvasElement, o?: { pfad?: string; guete?: string | null; melde?: (name: string, anteil: number) => void }) => Region;
+  Region: {
+    modell(url: string, o: { laenge?: number; drehung?: number; nach?: (szene: THREE.Object3D, T: typeof THREE) => object; ersatz?: (T: typeof THREE) => THREE.Group }): (T: typeof THREE) => THREE.Group;
+  } & (new (c: HTMLCanvasElement, o?: { pfad?: string; guete?: string | null; melde?: (name: string, anteil: number) => void }) => Region);
 }

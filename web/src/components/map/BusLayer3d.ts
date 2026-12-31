@@ -2,7 +2,8 @@
 // Rechnet relativ zum Kartenmittelpunkt, damit die GPU-Genauigkeit für ein 6-m-Fahrzeug reicht.
 import * as THREE from "three";
 import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MLMap } from "maplibre-gl";
-import { busModel, LEN, MIN_PX } from "./BusModel";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { BUS_GLB, busFertig, busModel, LEN, MIN_PX } from "./BusModel";
 
 export interface LayerBus {
   id: string;
@@ -17,6 +18,8 @@ export function createBusLayer(accent: number, getLatest: () => LayerBus[]) {
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
   let root: THREE.Group | null = null;
+  let raeder: THREE.Object3D[] = [];
+  let vorher: { x: number; y: number } | null = null;
 
   const layer: CustomLayerInterface = {
     id: "bus-3d",
@@ -41,15 +44,35 @@ export function createBusLayer(accent: number, getLatest: () => LayerBus[]) {
       }
       if (!root) {
         root = new THREE.Group();
-        root.add(busModel(accent));
         root.matrixAutoUpdate = false;
-        // Mercator-Projektion (y nach Süden) kehrt den Umlaufsinn um: Flächen beidseitig zeichnen
-        root.traverse((o) => {
-          o.frustumCulled = false;
-          const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-          (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => (x.side = THREE.DoubleSide));
-        });
         scene.add(root);
+        const ziel = root;
+        const setze = (bus: THREE.Object3D) => {
+          // Mercator-Projektion (y nach Süden) kehrt den Umlaufsinn um: Flächen beidseitig zeichnen
+          bus.traverse((o) => {
+            o.frustumCulled = false;
+            const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+            (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => (x.side = THREE.DoubleSide));
+          });
+          ziel.add(bus);
+          map.triggerRepaint();
+        };
+        new GLTFLoader()
+          .loadAsync(BUS_GLB)
+          .then((g) => {
+            raeder = busFertig(g.scene, THREE, true).raeder;
+            // Rückseiten-Zeichnung dreht die Normalen um: vorab gegendrehen, sonst fällt das Licht von der falschen Seite
+            const fertig = new Set<THREE.BufferGeometry>();
+            g.scene.traverse((o) => {
+              const q = (o as THREE.Mesh).geometry;
+              if (!q || fertig.has(q)) return;
+              fertig.add(q);
+              const n = q.getAttribute("normal");
+              for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+            });
+            setze(g.scene);
+          })
+          .catch(() => setze(busModel(accent)));
       }
       root.visible = true;
       const zoom = map.getZoom();
@@ -63,6 +86,9 @@ export function createBusLayer(accent: number, getLatest: () => LayerBus[]) {
         .scale(new THREE.Vector3(k, k, k))
         .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))
         .multiply(new THREE.Matrix4().makeRotationY((v.course * Math.PI) / 180));
+      const weg = vorher ? Math.hypot(mc.x - vorher.x, mc.y - vorher.y) / mc.meterInMercatorCoordinateUnits() : 0;
+      vorher = { x: mc.x, y: mc.y };
+      if (weg < 30) for (const r of raeder) r.rotation.x = (r.rotation.x + weg / 0.335) % (Math.PI * 2);
       root.matrixWorldNeedsUpdate = true;
       camera.projectionMatrix = new THREE.Matrix4()
         .fromArray(args.defaultProjectionData.mainMatrix as unknown as number[])

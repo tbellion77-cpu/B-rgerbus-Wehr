@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Vector3 } from "three";
 import { naechstes, type Ziel } from "./tippen";
 import type { MapBadge, MapBus, MapLine, MapPoint, MapStop } from "./BusMap";
-import type { Region, RegionModul } from "./welt3d";
-import { busModel } from "./BusModel";
+import type { Region, RegionFahrzeug, RegionModul } from "./welt3d";
+import { BUS_GLB, busFertig, busModel, LEN } from "./BusModel";
 import { SHAPES } from "@/lib/fahrplan";
 import region3d from "@/data/region3d.json";
 import m from "./BusMap.module.css";
@@ -53,6 +53,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
   const ebene = useRef<HTMLDivElement>(null);
   const busEl = useRef<HTMLButtonElement>(null);
   const region = useRef<Region | null>(null);
+  const bus3d = useRef<RegionFahrzeug["modell"]>(undefined);
   const schilder = useRef<Schild[]>([]);
   const belegt = useRef<[number, number, number, number][]>([]); // Bus und Schilder: dort keine Straßennamen
   const [bereit, setBereit] = useState(false);
@@ -73,6 +74,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
     (async () => {
       const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ MODUL)) as RegionModul;
       if (weg || !canvas.current) return;
+      bus3d.current = mod.Region.modell(BUS_GLB, { laenge: LEN, nach: busFertig, ersatz: (T) => busModel(ref.current.accent, T) });
       r = new mod.Region(canvas.current, { guete: versuch ? "sparsam" : null, melde: (_n, f) => !weg && setLaden(f) });
       r.beiVerlust = () => {
         if (weg) return;
@@ -188,7 +190,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
         el.classList.toggle(s.links, ((1 - v.x) / 2) * W < 300 && v.x > 0); // am rechten Rand nach links klappen
       };
       const b = ref.current.getBus()[0];
-      r.fahrzeuge(b ? [{ id: "bus", lat: b.lat, lon: b.lon, kurs: b.course, modell: (T) => busModel(ref.current.accent, T), geist: ref.current.accent }] : []);
+      r.fahrzeuge(b ? [{ id: "bus", lat: b.lat, lon: b.lon, kurs: b.course, modell: bus3d.current, geist: ref.current.accent }] : []);
       const e = busEl.current;
       if (e) {
         if (b) {
@@ -321,7 +323,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
           <summary>Quellen</summary>
           <p>
             Gelände, Gebäude, Luftbild: LGL, www.lgl-bw.de, dl-de/by-2-0, bearbeitet. Schweiz: © swisstopo. Straßen, Gewässer, Namen: © OpenStreetMap-Mitwirkende (ODbL). Fernrelief: Terrain
-            Tiles (Mapzen, u. a. SRTM, EU-DEM). Wetter: Deutscher Wetterdienst über Bright Sky. Fenster, Türen, Balkone und Farben der Häuser sind nachempfunden.
+            Tiles (Mapzen, u. a. SRTM, EU-DEM). Wetter: Deutscher Wetterdienst über Bright Sky. Fenster, Türen, Balkone und Farben der Häuser sind nachempfunden. Gut 110 neuere Häuser sind nach OpenStreetMap ergänzt, ihre Dächer teils geschätzt.
           </p>
         </details>
       )}
