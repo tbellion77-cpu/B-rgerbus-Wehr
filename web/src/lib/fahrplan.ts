@@ -192,6 +192,11 @@ export interface BusPos {
   /** Index des zuletzt erreichten Halts in trip.st */
   idx: number;
 }
+/** sanft anfahren und abbremsen: Anteil der Zeit → Anteil der Strecke */
+const weich = (f: number, a = 0.14) => {
+  const v = 1 / (1 - a);
+  return f <= 0 ? 0 : f >= 1 ? 1 : f < a ? (v * f * f) / (2 * a) : f > 1 - a ? 1 - (v * (1 - f) ** 2) / (2 * a) : v * (f - a / 2);
+};
 const DWELL = 0.3 * MIN; // Haltezeit je Halt, danach Fahrt zum nächsten
 
 /** Position des Busses nach Fahrplan; null außerhalb der Runden */
@@ -212,7 +217,7 @@ export function busAt(t: number): BusPos | null {
       const s = STOPS[a.id];
       return { lon: s.lon, lat: s.lat, course: lastCourse(trip, i), moving: false, trip, idx: i };
     }
-    return { ...along(p, (t - a.t - dwell) / (b.t - a.t - dwell)), moving: true, trip, idx: i };
+    return { ...along(p, weich((t - a.t - dwell) / (b.t - a.t - dwell))), moving: true, trip, idx: i };
   }
   const s = STOPS[trip.st[trip.st.length - 1].id];
   return { lon: s.lon, lat: s.lat, course: lastCourse(trip, trip.st.length - 2), moving: false, trip, idx: trip.st.length - 1 };
@@ -232,7 +237,7 @@ export function progressOn(trip: Trip, t: number): number {
     if (t >= b.t) done += len;
     else {
       const dwell = Math.min(DWELL, (b.t - a.t) * 0.3);
-      if (t > a.t + dwell && b.t > a.t) done += len * ((t - a.t - dwell) / (b.t - a.t - dwell));
+      if (t > a.t + dwell && b.t > a.t) done += len * weich((t - a.t - dwell) / (b.t - a.t - dwell));
       break;
     }
   }

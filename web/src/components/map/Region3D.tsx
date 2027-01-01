@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Vector3 } from "three";
 import { naechstes, type Ziel } from "./tippen";
-import type { MapBadge, MapBus, MapLine, MapPoint, MapStop } from "./BusMap";
-import type { Region, RegionFahrzeug, RegionModul } from "./welt3d";
+import type { Kamera, MapBadge, MapBus, MapLine, MapPoint, MapStop } from "./BusMap";
+import type { Region, RegionFahrzeug, RegionModul, Stimmung } from "./welt3d";
 import { BUS_GLB, busFertig, busModel, LEN } from "./BusModel";
 import { SHAPES } from "@/lib/fahrplan";
 import region3d from "@/data/region3d.json";
@@ -29,10 +29,12 @@ interface Props {
   fitKey?: string;
   fitPadding?: Pad;
   follow?: { dx?: number; dy?: number } | null;
+  kamera?: Kamera;
   accent: number;
   /** Ansicht wurde nicht angetippt, sondern ist die Startansicht */
   automatisch?: boolean;
 }
+const STIMMUNGEN: [Stimmung | false, string][] = [[false, "Echt"], ["sonne", "Sonne"], ["abend", "Abend"], ["regennacht", "Regennacht"]];
 const RAND: Pad = { top: 60, bottom: 60, left: 60, right: 60 };
 const MODUL = `/region3d/${region3d.fassung}/js/region.js`;
 
@@ -48,7 +50,7 @@ interface Schild {
   r: number;
 }
 
-export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, fokus = null, onZurueck, lines, points, stops, badges, fitKey, fitPadding, follow = null, accent, automatisch = false }: Props) {
+export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, fokus = null, onZurueck, lines, points, stops, badges, fitKey, fitPadding, follow = null, kamera = "drohne", accent, automatisch = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const ebene = useRef<HTMLDivElement>(null);
   const busEl = useRef<HTMLButtonElement>(null);
@@ -61,8 +63,9 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
   const [laden, setLaden] = useState(0.03);
   const [fehler, setFehler] = useState(false);
   const [versuch, setVersuch] = useState(0); // zweiter Anlauf in sparsamer Güte, wenn der Grafikspeicher nicht reicht
-  // helle Ansicht als Start; im dunklen Design echte Uhrzeit und echtes Wetter
-  const [schoen, setSchoen] = useState(() => document.documentElement.dataset.theme !== "dark");
+  // Sonne als Start; im dunklen Design echte Uhrzeit und echtes Wetter
+  const [schoen, setSchoen] = useState<Stimmung | false>(() => (document.documentElement.dataset.theme !== "dark" ? "sonne" : false));
+  const [wahl, setWahl] = useState(false); // Handy: Stimmungen aufgeklappt
   const [wetter, setWetter] = useState<{ grad: string; lage: string; wind: string; quelle: string } | null>(null);
   const ref = useRef({ getBus, onSelect, onStop, onLine, follow, accent, onZurueck });
   ref.current = { getBus, onSelect, onStop, onLine, follow, accent, onZurueck };
@@ -83,7 +86,7 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
         if (versuch) scheitern();
         else setVersuch(1);
       };
-      r.schoen = document.documentElement.dataset.theme !== "dark";
+      r.schoen = document.documentElement.dataset.theme !== "dark" ? "sonne" : false;
       await r.start();
       if (weg) return;
       region.current = r;
@@ -255,6 +258,18 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
     if (bereit && aktiv && folgt) region.current?.versatz({ top: 0, right: 0, left: 2 * dx, bottom: 2 * dy });
   }, [dx, dy, folgt, bereit, aktiv]);
 
+  const nah = folgt && kamera !== "drohne";
+  useEffect(() => {
+    const r = region.current;
+    if (!bereit || !aktiv || !r) return;
+    r.blick = nah ? (kamera as "hinterher" | "vorn") : null;
+    if (nah) r.steuer.gleite({ d: 90, neig: 24 }, 1.5); // Detailstufen und Schatten auf die Nähe einstellen
+    else if (folgt) r.steuer.gleite({ d: canvas.current!.clientWidth < 700 ? 330 : 290, neig: 37 }, 3);
+    return () => {
+      r.blick = null;
+    };
+  }, [nah, kamera, folgt, bereit, aktiv]);
+
   // Antippen: Liniennummer oder nächstgelegene Haltestelle im Umkreis des Fingers
   const start = useRef<[number, number]>([0, 0]);
   const treffer = (px: number, py: number) => {
@@ -290,22 +305,35 @@ export default function Region3D({ aktiv, getBus, onSelect, onStop, onLine, foku
           if (Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) < 8) treffer(e.clientX, e.clientY)?.tu();
         }}
         aria-label="3D-Karte von Wehr. Ziehen verschiebt, zwei Finger drehen und zoomen." />
-      <div ref={ebene} className={`${s.ebene} ${m.map}`}>
+      <div ref={ebene} className={`${s.ebene} ${m.map} ${nah ? s.nah : ""}`}>
         <button ref={busEl} type="button" className={s.schild} style={{ zIndex: 5, visibility: "hidden" }} aria-label="Bürgerbus antippen" onClick={() => ref.current.onSelect?.("bus")}>
           <span className={s.busschild} />
         </button>
       </div>
       {sichtbar && wetter && (
-        <div className={`${s.wetter} ${folgt ? s.knapp : ""}`}>
+        <div className={`${s.wetter} ${folgt ? s.knapp : ""} ${wahl ? s.offen : ""}`}>
+          <em>Gerade in Wehr</em>
           <b>{wetter.grad}</b>
           <span>
             <strong>{wetter.lage}</strong>
             <small>{wetter.wind}</small>
             <small className={s.quelle}>{wetter.quelle}</small>
           </span>
-          <button type="button" onClick={() => setSchoen(!schoen)}>
-            {schoen ? "Echtes Wetter zeigen" : "Helle Ansicht"}
-          </button>
+          <button type="button" className={s.auf} aria-expanded={wahl} aria-label="Licht und Wetter wählen" onClick={() => setWahl(!wahl)} />
+          <div className={s.stimmung} role="group" aria-label="Licht und Wetter in der 3D-Ansicht">
+            {STIMMUNGEN.map(([k, name]) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={schoen === k}
+                onClick={() => {
+                  setSchoen(k);
+                  setWahl(false);
+                }}>
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {sichtbar && (

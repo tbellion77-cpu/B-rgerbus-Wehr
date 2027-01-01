@@ -29,6 +29,7 @@ export interface MapLine {
   width?: number;
   opacity?: number;
 }
+export type Kamera = "drohne" | "hinterher" | "vorn";
 export interface MapPoint {
   id: string;
   lon: number;
@@ -73,6 +74,8 @@ interface Props {
   /** Start in der 3D-Welt mit echtem Wetter */
   start3d?: boolean;
   onBase?: (drei: boolean) => void;
+  /** Blick beim Mitfahren (nur 3D) */
+  kamera?: Kamera;
   className?: string;
 }
 
@@ -124,7 +127,7 @@ function hullOf(src: [number, number][]) {
 }
 const RINGS = 10;
 
-export default function BusMap({ getBus, onSelect, onStop, onLine, fokus = null, lines, points = [], stops = [], badges = [], fitKey, fitPadding, follow = null, aktiv = true, start3d = false, onBase, className }: Props) {
+export default function BusMap({ getBus, onSelect, onStop, onLine, fokus = null, lines, points = [], stops = [], badges = [], fitKey, fitPadding, follow = null, aktiv = true, start3d = false, onBase, kamera = "drohne", className }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -445,6 +448,7 @@ export default function BusMap({ getBus, onSelect, onStop, onLine, fokus = null,
           fitKey={fitKey}
           fitPadding={fitPadding}
           follow={follow}
+          kamera={kamera}
           accent={ACCENT}
           automatisch={start3d && !getippt.current}
         />

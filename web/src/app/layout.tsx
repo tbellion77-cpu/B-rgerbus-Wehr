@@ -6,8 +6,18 @@ import "./globals.css";
 const sans = Jost({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://buergerbus-wehr.vercel.app"),
   title: "BürgerBus Wehr: Fahrplan und Live-Karte",
   description: "Abfahrten und Live-Karte des ehrenamtlichen Bürgerbusses der Stadt Wehr (Baden).",
+  openGraph: {
+    type: "website",
+    locale: "de_DE",
+    siteName: "BürgerBus Wehr",
+    title: "BürgerBus Wehr: Fahrplan und lebendige 3D-Karte",
+    description: "Abfahrten nachsehen und den Bürgerbus in 3D durch Wehr begleiten.",
+    images: [{ url: "/vorschau.jpg", width: 1200, height: 630, alt: "Der Bürgerbus auf der Hauptstraße in Wehr, 3D-Ansicht" }],
+  },
+  twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
   manifest: "/manifest.webmanifest",
   applicationName: "BürgerBus",

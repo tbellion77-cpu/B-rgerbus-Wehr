@@ -14,6 +14,8 @@ export interface RegionFahrzeug {
   /** Farbe, in der das Fahrzeug durch Häuser scheint */
   geist?: number;
 }
+/** Licht und Wetter zum Ansehen, unabhängig vom echten Wetter */
+export type Stimmung = "sonne" | "abend" | "regennacht";
 export interface Region {
   start(): Promise<Region>;
   ende(): void;
@@ -33,7 +35,7 @@ export interface Region {
   beiBild?: (dt: number) => void;
   folgt: string | null;
   /** Schönwetter-Ansicht: heller Spätsommernachmittag statt echter Uhrzeit und echtem Wetter */
-  schoen: boolean;
+  schoen: boolean | Stimmung;
   /** echtes Wetter, unabhängig von der Ansicht */
   echt?: RegionWetter;
   wetter: { fehler?: string; messung?: { temp?: { station: string; km: number } } };
@@ -41,6 +43,8 @@ export interface Region {
   linien: { setze(l: { coords: [number, number][]; color: string; width?: number; opacity?: number }[]): void };
   beiVerlust?: () => void;
   verkehr: { minPx: number };
+  /** nahe Kamera am verfolgten Fahrzeug, null = Drohne */
+  blick?: "hinterher" | "vorn" | null;
   steuer: { gleite(o: { d?: number; neig?: number; gier?: number }, sekunden?: number): void; wach(): void; zoom(f: number): void; frei: unknown; z: { d: number; neig: number }; i: { d: number; neig: number } };
 }
 export interface RegionModul {

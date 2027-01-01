@@ -5,12 +5,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import BusMap from "@/components/map/LazyBusMap";
-import type { MapBadge, MapBus, MapLine, MapPoint } from "@/components/map/BusMap";
+import type { Kamera, MapBadge, MapBus, MapLine, MapPoint } from "@/components/map/BusMap";
 import { IChevron, IInfo, ILinien, IMap, ITafel } from "@/components/Icons";
 import { Logo } from "@/components/Logo";
 import { LINE, LINES, MIN, SHAPES, STOPS, STOP_LIST, busAt, linePoint, linesAt, nextDepartures, progressOn, splitShape, type Departure } from "@/lib/fahrplan";
 import { fmt, tag } from "@/lib/text";
-import { beendeBeispiel, jetzt, starteBeispiel } from "@/lib/uhr";
+import { TEMPO, beendeBeispiel, jetzt, setzeTempo, starteBeispiel } from "@/lib/uhr";
 import DreiHalte, { hierIdx } from "./DreiHalte";
 import { HaltKarte, Haltestelle, Lage, Start } from "./Fahrplan";
 import Info from "./Info";
@@ -57,6 +57,7 @@ function App() {
   const [recent, setRecent] = useState<string[]>([]); // zuletzt gewählte Haltestellen, nur im Browser des Fahrgasts
   const [beispiel, setBeispiel] = useState(false); // Beispielfahrt läuft (eigene, schnellere Uhr)
   const [kopiert, setKopiert] = useState(false);
+  const [kamera, setKamera] = useState<Kamera>("drohne");
   const [, tick] = useState(0);
   const inhalt = useRef<HTMLDivElement>(null);
 
@@ -193,6 +194,9 @@ function App() {
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rundeAus, linieAus]);
+  useEffect(() => {
+    if (beispiel) setzeTempo(kamera === "drohne" || view !== "3d" ? TEMPO : 1.5); // nah am Bus wäre der Zeitraffer zu hektisch
+  }, [beispiel, kamera, view]);
   const teilen = async () => {
     const url = `${location.origin}/?demo=1`;
     try {
@@ -268,6 +272,8 @@ function App() {
   if (desktop === null) return <main className={s.page} />;
   const follow3d = view === "3d" && live;
 
+  const blicke: [Kamera, string][] = welt3d ? [["drohne", "Von oben"], ["hinterher", "Dahinter"], ["vorn", "Vorn"]] : [["drohne", "Mitfliegen"]];
+
   // ---------- Fahrt ----------
   const fahrt = () => {
     const d = sel!;
@@ -312,12 +318,21 @@ function App() {
             </button>
           )}
           {live && (
-            <div className={s.wahl} role="group" aria-label="Ansicht der Fahrt" data-an={view === "3d" ? 0 : 1}>
-              <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")}>
-                Mitfliegen
-              </button>
+            <div className={s.wahl} role="group" aria-label="Ansicht der Fahrt" style={{ "--n": blicke.length + 1, "--i": view === "3d" ? Math.max(blicke.findIndex(([k]) => k === kamera), 0) : blicke.length } as React.CSSProperties}>
+              {blicke.map(([k, name]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={view === "3d" && (kamera === k || blicke.length === 1)}
+                  onClick={() => {
+                    setKamera(k);
+                    setView("3d");
+                  }}>
+                  {name}
+                </button>
+              ))}
               <button type="button" aria-pressed={view === "route"} onClick={() => setView("route")}>
-                Ganze Strecke
+                {blicke.length > 1 ? "Strecke" : "Ganze Strecke"}
               </button>
             </div>
           )}
@@ -397,6 +412,7 @@ function App() {
           points={points}
           badges={badges}
           stops={stopMarks}
+          kamera={kamera}
           fitKey={follow3d || !karteVorn ? undefined : `${stopId}-${lineSel}-${sel?.key}-${live}-${desktop ? "d" : unten}-${view}`}
           fitPadding={pad}
           follow={follow3d ? { tilt: 58, zoom: 16.7, dx: desktop ? 240 : quer ? 180 : 0, dy: desktop || quer ? 0 : Math.round(unten / 2 - 45) } : null}

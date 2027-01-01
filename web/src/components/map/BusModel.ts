@@ -121,6 +121,13 @@ export function busFertig(bus: THREE.Object3D, T: typeof THREE = THREE, hochZ = 
       n.metalness = Math.min(n.metalness, 0.6);
       if (m.name === "lack_weiss") n.color.set(0xffffff);
       n.userData.spiegel = n.envMapIntensity = /^glas/.test(m.name) ? 1.5 : /^lack/.test(m.name) ? 1 : /chrom|licht/.test(m.name) ? 1 : 0.35;
+      if (m.name === "aufkleber" && !n.map) {
+        // eingebettetes Bild nicht ladbar (Gerätespeicher voll): dieselbe Beschriftung als eigene Datei
+        n.map = new T.TextureLoader().load("/models/aufkleber.webp");
+        n.map.flipY = false;
+        n.map.colorSpace = T.SRGBColorSpace;
+        n.transparent = true;
+      }
       if (n.map) n.map.anisotropy = 8;
       if (n.transparent) n.depthWrite = false;
     }
